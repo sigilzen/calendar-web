@@ -38,16 +38,16 @@ export default function CalendarView({ year, showGanZhi, showMonthGanZhi, showLi
         
         // 获取立春八字
         let liChunBazi = '';
-        if (showLiChunBazi && month === 1) {
-          // 简化处理，实际应从API获取
-          liChunBazi = '丙寅年 正月 初一';
+        if (showLiChunBazi && month === 1 && monthData.liChunBazi) {
+          const lc = monthData.liChunBazi;
+          liChunBazi = `${lc.yearGanZhi}年 ${lc.monthGanZhi}月 ${lc.dayGanZhi}`;
         }
 
         // 获取月天干地支
         let monthGanZhi = '';
         if (showMonthGanZhi) {
           const firstDay = monthData.days[0];
-          monthGanZhi = `${year}年 ${firstDay.lunarMonth}`;
+          monthGanZhi = `${monthData.yearGanZhi}年 ${monthData.monthGanZhi}`;
         }
 
         // 生成月份日历
@@ -116,7 +116,7 @@ export default function CalendarView({ year, showGanZhi, showMonthGanZhi, showLi
           <h3 className="text-lg font-bold text-center mb-2">
             {year}年{monthData.month}月
             {showMonthGanZhi && monthData.monthGanZhi && (
-              <span className="ml-2 text-sm text-gray-600">{monthData.monthGanZhi.split(' ')[1]}</span>
+              <span className="ml-2 text-sm text-gray-600">{monthData.monthGanZhi}</span>
             )}
           </h3>
           
