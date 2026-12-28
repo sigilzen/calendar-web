@@ -532,12 +532,8 @@ button.primary, .segmented .is-on, .month-jump .is-on {
   line-height: 1.2;
 }
 
-.lunar, .ganzhi, .tkdc-day {
+.caption, .lunar, .ganzhi, .lichun-shift, .tkdc-day {
   white-space: nowrap;
-}
-
-.caption {
-  max-width: 100%;
 }
 
 .caption { color: var(--vermilion); }
@@ -913,8 +909,9 @@ body.ink-saver .tkdc-day {
 
   .caption, .lunar, .ganzhi { font-size: 10px; }
 
-  .day-cell.is-lichun .caption {
-    font-size: 9px;
+  .day-cell.is-lichun .caption,
+  .day-cell.is-lichun .lichun-shift {
+    font-size: 8px;
     letter-spacing: 0;
   }
 
@@ -925,7 +922,12 @@ body.ink-saver .tkdc-day {
   }
 
   .day-cell.is-lichun .caption,
-  .day-cell.is-lichun .lichun-shift,
+  .day-cell.is-lichun .lichun-shift {
+    font-size: 8px;
+    letter-spacing: 0;
+    line-height: 1.15;
+  }
+
   .day-cell.is-lichun .lunar,
   .day-cell.is-lichun .ganzhi {
     font-size: 10px;
