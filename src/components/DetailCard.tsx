@@ -23,7 +23,7 @@ export function DetailCard({ cell, region }: DetailCardProps) {
       : '年柱以立春精确交节为界，月柱以十二节令精确交节为界。不以公历 1 月 1 日或农历正月初一换年。'
 
   return (
-    <aside className={`detail-card ${handover ? 'is-lichun' : ''}`}>
+    <aside className={`detail-card ${handover ? 'is-lichun' : ''}`} id="detail-card">
       <p className="detail-kicker">日课详览</p>
       <h2>
         {cell.year}年{cell.month}月{cell.day}日
