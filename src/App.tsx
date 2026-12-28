@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DetailCard } from './components/DetailCard'
 import { HolidayStrip } from './components/HolidayStrip'
+import { BaguaPanel } from './components/hzh/BaguaPanel'
+import { LichunForecastPanel } from './components/hzh/LichunForecastPanel'
+import { SolarTermsPanel } from './components/hzh/SolarTermsPanel'
+import { TabNav } from './components/hzh/TabNav'
+import { YearGanZhiPanel } from './components/hzh/YearGanZhiPanel'
+import { ZhouTianPanel } from './components/hzh/ZhouTianPanel'
+import { ZhiNianGuaPanel } from './components/hzh/ZhiNianGuaPanel'
+import { TushareHeaderButton, TushareModal } from './components/TushareModal'
+import { TushareProvider } from './context/TushareContext'
 import { LichunBanner } from './components/LichunBanner'
 import { MonthGanzhiLabel } from './components/MonthGanzhiLabel'
 import { MonthGrid } from './components/MonthGrid'
@@ -20,30 +29,60 @@ import {
 import { REGIONS, hasOfficialCnSchedule, isoDate, regionSource, type HolidayRegion } from './lib/holidays'
 import { getLichunBaZi } from './lib/lichun'
 import { loadPrefs, savePrefs, type DisplayPrefs } from './lib/prefs'
+import { DISCLAIMER } from './lib/hzh/sources'
+import type { AppTabId } from './lib/hzh/tabs'
 import { FEATURED_YEAR, clampYear } from './lib/year'
 import './index.css'
+import './hzh.css'
+
+const TAB_KEY = 'calendar-web:hzh:active-tab:v1'
+
+function loadTab(): AppTabId {
+  try {
+    const raw = localStorage.getItem(TAB_KEY)
+    if (raw === 'year' || raw === 'lichun' || raw === 'jieqi' || raw === 'cycle' || raw === 'bagua' || raw === 'zhinian' || raw === 'calendar') {
+      return raw
+    }
+  } catch {
+    /* ignore */
+  }
+  return 'calendar'
+}
 
 function todayIso(now = new Date()): string {
   return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
-export default function App() {
+interface AppContentProps {
+  onYearChange: (year: number) => void
+}
+
+function AppContent({ onYearChange }: AppContentProps) {
   const [prefs, setPrefs] = useState<DisplayPrefs>(() => loadPrefs())
   const year = prefs.year
   const [month, setMonth] = useState(() => defaultMonth(loadPrefs().year))
   const [selectedIso, setSelectedIso] = useState(() => defaultSelectedIso(loadPrefs().year))
   const [view, setView] = useState<'month' | 'year'>('month')
   const [printOpen, setPrintOpen] = useState(false)
+  const [tab, setTab] = useState<AppTabId>(() => loadTab())
   const nowIso = todayIso()
   const lichun = useMemo(() => getLichunBaZi(year), [year])
+
+  useEffect(() => {
+    localStorage.setItem(TAB_KEY, tab)
+  }, [tab])
 
   useEffect(() => {
     savePrefs(prefs)
   }, [prefs])
 
   useEffect(() => {
-    document.title = `${year} 电子日历牌`
-  }, [year])
+    onYearChange(year)
+  }, [year, onYearChange])
+
+  useEffect(() => {
+    document.title = tab === 'calendar' ? `${year} 电子日历牌` : `${year} · 黄智华节律研究`
+  }, [year, tab])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -51,6 +90,7 @@ export default function App() {
         if (event.key === 'Escape') setPrintOpen(false)
         return
       }
+      if (tab !== 'calendar') return
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         const next = event.key === 'ArrowLeft' ? Math.max(1, month - 1) : Math.min(12, month + 1)
         setMonth(next)
@@ -62,7 +102,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [printOpen, month, selectedIso, year])
+  }, [printOpen, month, selectedIso, year, tab])
 
   const model = useMemo(
     () => buildMonthModel(year, month, prefs.region, prefs.weekStartsOn),
@@ -193,16 +233,44 @@ export default function App() {
             <p className="source-line">{sourceLine || regionMeta.source}</p>
           </div>
           <div className="header-actions">
-            <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
-              导出 / 打印台历
-            </button>
-            <button type="button" onClick={() => setView(view === 'month' ? 'year' : 'month')}>
-              {view === 'month' ? '全年概览' : '返回月视图'}
-            </button>
+            <TushareHeaderButton />
+            {tab === 'calendar' ? (
+              <>
+                <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
+                  导出 / 打印台历
+                </button>
+                <button type="button" onClick={() => setView(view === 'month' ? 'year' : 'month')}>
+                  {view === 'month' ? '全年概览' : '返回月视图'}
+                </button>
+              </>
+            ) : (
+              <p className="hzh-header-note">研究页签与日历共用年份（1900–2100）</p>
+            )}
           </div>
         </div>
       </header>
 
+      <TabNav active={tab} onChange={setTab} />
+
+      {tab !== 'calendar' ? (
+        <p className="hzh-disclaimer-banner">{DISCLAIMER}</p>
+      ) : null}
+
+      {tab === 'year' ? <YearGanZhiPanel year={year} onYear={(next) => applyYear(next)} /> : null}
+      {tab === 'lichun' ? <LichunForecastPanel key={year} year={year} onYear={(next) => applyYear(next)} /> : null}
+      {tab === 'jieqi' ? <SolarTermsPanel key={year} year={year} /> : null}
+      {tab === 'cycle' ? <ZhouTianPanel key={year} year={year} /> : null}
+      {tab === 'bagua' ? <BaguaPanel key={year} year={year} /> : null}
+      {tab === 'zhinian' ? (
+        <ZhiNianGuaPanel
+          year={year}
+          onYear={(next) => applyYear(next)}
+          onOpenLichun={() => setTab('lichun')}
+        />
+      ) : null}
+
+      {tab === 'calendar' ? (
+      <>
       <section className="toolbar">
         <div className="segmented" role="tablist" aria-label="节假日地区">
           {REGIONS.map((region) => (
@@ -343,6 +411,20 @@ export default function App() {
           onSelect={selectCell}
         />
       )}
+      </>
+      ) : null}
+
+      <footer className="hzh-disclaimer-footer">{DISCLAIMER}</footer>
+      <TushareModal />
     </div>
+  )
+}
+
+export default function App() {
+  const [year, setYear] = useState(() => loadPrefs().year)
+  return (
+    <TushareProvider year={year}>
+      <AppContent onYearChange={setYear} />
+    </TushareProvider>
   )
 }
