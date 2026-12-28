@@ -532,8 +532,12 @@ button.primary, .segmented .is-on, .month-jump .is-on {
   line-height: 1.2;
 }
 
-.caption, .lunar, .ganzhi, .tkdc-day {
+.lunar, .ganzhi, .tkdc-day {
   white-space: nowrap;
+}
+
+.caption {
+  max-width: 100%;
 }
 
 .caption { color: var(--vermilion); }
@@ -908,6 +912,11 @@ body.ink-saver .tkdc-day {
   .month-ganzhi { font-size: 14px; }
 
   .caption, .lunar, .ganzhi { font-size: 10px; }
+
+  .day-cell.is-lichun .caption {
+    font-size: 9px;
+    letter-spacing: 0;
+  }
 
   .tkdc-day {
     font-size: 9px;
