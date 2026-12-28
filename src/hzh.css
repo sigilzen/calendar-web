@@ -376,3 +376,436 @@
   .hzh-card { padding: 10px; }
   .relation-node b { font-size: 22px; }
 }
+
+
+/* 值年卦分析页签 */
+.gua-hero-layout {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.gua-diagram {
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.gua-trigram-group {
+  display: grid;
+  gap: 6px;
+}
+
+.gua-trigram-lines {
+  display: grid;
+  gap: 7px;
+}
+
+.gua-trigram-divider {
+  border-top: 1px dashed var(--line);
+  margin: 2px 0;
+}
+
+.gua-trigram-bracket {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.gua-trigram-bracket strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.gua-trigram-pos {
+  font-size: 11px;
+  border: 1px solid var(--line);
+  padding: 0 5px;
+  background: var(--paper-2);
+}
+
+.gua-line-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 8px;
+}
+
+.gua-line-label,
+.gua-line-type {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.gua-line-type {
+  text-align: right;
+}
+
+.gua-line-bar {
+  display: flex;
+  align-items: center;
+  height: 11px;
+}
+
+.gua-seg-solid {
+  width: 100%;
+  height: 9px;
+  background: var(--ink);
+}
+
+.gua-seg-half {
+  flex: 1;
+  height: 9px;
+  background: var(--indigo);
+}
+
+.gua-seg-gap {
+  width: 18%;
+  flex: 0 0 18%;
+}
+
+.gua-hero-meta {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gua-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gua-unicode-big {
+  font-size: 46px;
+  line-height: 1;
+  color: var(--vermilion);
+}
+
+.gua-fullname {
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.gua-kingwen {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.gua-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gua-classic-text {
+  font-family: var(--serif);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.derived-gua-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.derived-gua-card {
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  padding: 10px 12px;
+}
+
+.derived-gua-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.derived-gua-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.derived-gua-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.derived-gua-body {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.derived-gua-unicode {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--indigo);
+}
+
+.derived-gua-body strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 16px;
+}
+
+.derived-gua-body small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.yhys-strip {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.yhys-step {
+  flex: 1 1 0;
+  min-width: 150px;
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  padding: 10px;
+  display: grid;
+  gap: 3px;
+}
+
+.yhys-step.is-active {
+  border-color: var(--vermilion);
+  background: #fff4ea;
+}
+
+.yhys-level {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.yhys-step strong {
+  font-family: var(--serif);
+  font-size: 15px;
+}
+
+.yhys-step small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.yhys-arrow {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 16px;
+  flex: 0 0 auto;
+}
+
+.gua-author-box {
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.gua-author-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.gua-author-head strong {
+  font-family: var(--serif);
+  font-size: 16px;
+  color: var(--vermilion);
+}
+
+.gua-author-head span {
+  font-size: 13px;
+  color: var(--indigo);
+}
+
+.gua-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gua-action-row button {
+  font-size: 13px;
+  padding: 0.4rem 0.75rem;
+}
+
+.gua-subhead {
+  margin: 14px 0 8px;
+  font-family: var(--serif);
+  font-size: 15px;
+}
+
+.gua-neighbor-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.gua-neighbor-btn {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 8px;
+  background: #fffaf1;
+}
+
+.gua-neighbor-btn.is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f7f1e6;
+}
+
+.gua-neighbor-year {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.gua-neighbor-gua {
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.shi-decades-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.shi-decade-card {
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.shi-decade-card.is-current-decade {
+  border-color: var(--vermilion);
+  background: #fff7ee;
+}
+
+.shi-decade-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+
+.shi-decade-head strong {
+  font-size: 13px;
+  margin-right: 6px;
+}
+
+.shi-decade-head small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.shi-xun-badge {
+  font-size: 12px;
+  font-family: var(--serif);
+  color: var(--indigo);
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 1px 7px;
+}
+
+.shi-year-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.shi-year-btn {
+  display: grid;
+  grid-template-columns: 40px 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  font-size: 12px;
+  text-align: left;
+  background: #fff;
+}
+
+.shi-year-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.shi-year-btn.is-selected {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f7f1e6;
+}
+
+.shi-year-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.shi-year-gz {
+  opacity: 0.8;
+}
+
+.shi-year-gua {
+  font-family: var(--serif);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gua-notes-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1023px) {
+  .gua-hero-layout,
+  .shi-decades-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .gua-neighbor-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .yhys-strip {
+    flex-direction: column;
+  }
+
+  .yhys-arrow {
+    justify-content: center;
+    transform: rotate(90deg);
+  }
+}

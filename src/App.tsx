@@ -7,6 +7,7 @@ import { SolarTermsPanel } from './components/hzh/SolarTermsPanel'
 import { TabNav } from './components/hzh/TabNav'
 import { YearGanZhiPanel } from './components/hzh/YearGanZhiPanel'
 import { ZhouTianPanel } from './components/hzh/ZhouTianPanel'
+import { ZhiNianGuaPanel } from './components/hzh/ZhiNianGuaPanel'
 import { LichunBanner } from './components/LichunBanner'
 import { MonthGanzhiLabel } from './components/MonthGanzhiLabel'
 import { MonthGrid } from './components/MonthGrid'
@@ -37,7 +38,7 @@ const TAB_KEY = 'calendar-web:hzh:active-tab:v1'
 function loadTab(): AppTabId {
   try {
     const raw = localStorage.getItem(TAB_KEY)
-    if (raw === 'year' || raw === 'lichun' || raw === 'jieqi' || raw === 'cycle' || raw === 'bagua' || raw === 'calendar') {
+    if (raw === 'year' || raw === 'lichun' || raw === 'jieqi' || raw === 'cycle' || raw === 'bagua' || raw === 'zhinian' || raw === 'calendar') {
       return raw
     }
   } catch {
@@ -249,6 +250,13 @@ export default function App() {
       {tab === 'jieqi' ? <SolarTermsPanel key={year} year={year} /> : null}
       {tab === 'cycle' ? <ZhouTianPanel key={year} year={year} /> : null}
       {tab === 'bagua' ? <BaguaPanel key={year} year={year} /> : null}
+      {tab === 'zhinian' ? (
+        <ZhiNianGuaPanel
+          year={year}
+          onYear={(next) => applyYear(next)}
+          onOpenLichun={() => setTab('lichun')}
+        />
+      ) : null}
 
       {tab === 'calendar' ? (
       <>
