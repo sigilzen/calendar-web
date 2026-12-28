@@ -44,6 +44,7 @@ function renderCell(cell: DayCell, prefs: DisplayPrefs): string {
     cell.kind === 'work' ? 'is-work' : '',
     cell.holiday ? 'is-holiday' : '',
     cell.lichunHandover ? 'is-lichun' : '',
+    cell.dayTianKeDiChong ? 'is-tkdc' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -57,7 +58,21 @@ function renderCell(cell: DayCell, prefs: DisplayPrefs): string {
     ${cell.lichunHandover ? `<span class="lichun-shift">${escapeHtml(cell.lichunHandover.beforeYear)}→${escapeHtml(cell.lichunHandover.afterYear)}</span>` : ''}
     ${prefs.showLunar && caption !== cell.lunarLabel ? `<span class="lunar">${escapeHtml(cell.lunarLabel)}</span>` : ''}
     ${prefs.showGanzhi ? `<span class="ganzhi">${escapeHtml(cell.dayGanZhi)}</span>` : ''}
+    ${cell.dayTianKeDiChong ? `<span class="tkdc-day" title="${escapeHtml(cell.dayTianKeDiChong.tooltip)}">天克地冲</span>` : ''}
   </div>`
+}
+
+function renderMonthGanzhi(model: MonthModel): string {
+  return model.solarMonths
+    .map((segment, index) => {
+      const sep = index > 0 ? '<span class="month-ganzhi-sep">/</span>' : ''
+      const badge = segment.clash
+        ? `<b class="tkdc-badge" title="${escapeHtml(segment.clash.tooltip)}">天克地冲</b>`
+        : ''
+      const clashClass = segment.clash ? ' is-clash' : ''
+      return `${sep}<span class="month-ganzhi-seg${clashClass}" title="${escapeHtml(segment.clash?.tooltip ?? '')}">${escapeHtml(segment.monthGanZhi)}月${badge}</span>`
+    })
+    .join('')
 }
 
 function renderMonth(model: MonthModel, prefs: DisplayPrefs, region: HolidayRegion): string {
@@ -92,7 +107,7 @@ function renderMonth(model: MonthModel, prefs: DisplayPrefs, region: HolidayRegi
 
   return `<section class="month">
     <header class="month-head">
-      <h2>${model.month}月</h2>
+      <h2>${model.month}月 <span class="month-ganzhi">${renderMonthGanzhi(model)}</span></h2>
       <p>${model.year} · ${escapeHtml(model.weeks[0]?.find((c) => c.inMonth)?.yearGanZhi ?? '')}年</p>
     </header>
     <div class="weekdays ${prefs.showIsoWeek ? 'has-iso' : ''}">${head}</div>
@@ -189,6 +204,14 @@ export function buildStandaloneHtml(options: ExportOptions): string {
     .ganzhi { color: var(--indigo); }
     .lichun-shift { display: block; font-size: 7px; color: var(--indigo); font-family: "Noto Sans SC", sans-serif; }
     .cell.is-lichun { outline: 1px solid var(--vermilion); }
+    .month-ganzhi { font-size: 12px; letter-spacing: 0.04em; color: var(--indigo); }
+    .month-ganzhi-sep { color: var(--muted); margin: 0 3px; }
+    .month-ganzhi-seg.is-clash { color: #9a3412; }
+    .tkdc-badge, .tkdc-day { display: inline-block; border: 1px solid #c2410c; background: #fff4ea; color: #9a3412; font-family: "Noto Sans SC", sans-serif; font-weight: 700; line-height: 1.15; }
+    .tkdc-badge { margin-left: 3px; padding: 0 3px; font-size: 9px; }
+    .tkdc-day { margin-top: 0.4mm; padding: 0 2px; font-size: 7px; }
+    .cell.is-tkdc { background: rgba(194, 65, 12, 0.05); }
+    .ink .tkdc-badge, .ink .tkdc-day, .ink .month-ganzhi-seg.is-clash { border-color: #111; background: #fff; color: #111; }
     .lichun-banner { margin: 0 18px 8px; padding: 10px 14px; border: 1px solid var(--line); background: var(--paper); font-family: "Noto Sans SC", sans-serif; }
     .lichun-banner strong { font-family: "Noto Serif SC", serif; letter-spacing: 0.08em; }
     .lichun-banner p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }

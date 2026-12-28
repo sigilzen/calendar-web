@@ -1,5 +1,6 @@
 import { buildMonthModel, type DayCell } from '../lib/calendar'
 import type { DisplayPrefs } from '../lib/prefs'
+import { MonthGanzhiLabel } from './MonthGanzhiLabel'
 import { MonthGrid } from './MonthGrid'
 
 interface YearOverviewProps {
@@ -27,7 +28,8 @@ export function YearOverview({
         return (
           <section key={`${year}-${month}`} className="year-month">
             <button type="button" className="year-month-title" onClick={() => onOpenMonth(month)}>
-              {year}年{month}月
+              <span>{year}年{month}月</span>
+              <MonthGanzhiLabel segments={model.solarMonths} compact />
             </button>
             <MonthGrid
               model={model}

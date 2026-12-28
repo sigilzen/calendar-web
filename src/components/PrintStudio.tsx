@@ -4,6 +4,7 @@ import { downloadStandaloneHtml, type PrintOrientation } from '../lib/exportHtml
 import { getLichunBaZi } from '../lib/lichun'
 import type { DisplayPrefs } from '../lib/prefs'
 import { HolidayStrip } from './HolidayStrip'
+import { MonthGanzhiLabel } from './MonthGanzhiLabel'
 import { MonthGrid } from './MonthGrid'
 
 interface PrintStudioProps {
@@ -182,6 +183,7 @@ export function PrintStudio({
                 <header className="print-month-head">
                   <h3>
                     {year}年{model.month}月
+                    <MonthGanzhiLabel segments={model.solarMonths} compact />
                   </h3>
                   <p>第 {index + 1} 张 · {halfIndex === 0 ? '左/上' : '右/下'}页</p>
                 </header>
