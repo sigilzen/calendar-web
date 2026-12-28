@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTushare } from '../../context/tushareStore'
 import {
   REVIEW_TYPES,
   TREND_TYPES,
@@ -17,6 +18,7 @@ import {
   type TrendType,
   type TurningKind,
 } from '../../lib/hzh/records'
+import { buildYearSummaryText, formatTradeDate, indexName } from '../../services/tushare'
 
 interface AnnualRecordFormProps {
   year: number
@@ -35,8 +37,11 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
   const [indexYears, setIndexYears] = useState<number[]>(() => loadIndex())
   const [importMode, setImportMode] = useState<ImportMode>('merge')
   const [importMessage, setImportMessage] = useState('')
+  const [fillNotice, setFillNotice] = useState('')
   const skipSave = useRef(true)
   const fileRef = useRef<HTMLInputElement>(null)
+  const ts = useTushare()
+  const market = ts.yearMarketData && ts.yearMarketData.year === year ? ts.yearMarketData : null
 
   useEffect(() => {
     if (skipSave.current) {
@@ -53,6 +58,36 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
 
   function patch(partial: Partial<AnnualRecord>) {
     setRecord((current) => ({ ...current, ...partial, year }))
+  }
+
+  function fillFromTushare() {
+    if (!market) return
+    const s = market.stats
+    const summary = buildYearSummaryText(market)
+    const existing = record.actualSummary.trim()
+    if (existing.includes('【Tushare 实盘摘要')) {
+      setFillNotice('走势描述中已包含 Tushare 实盘摘要，未重复写入。')
+      return
+    }
+    if (existing && !window.confirm('“实际走势描述”已有内容。确定把 Tushare 实盘摘要追加到现有内容之后吗？原有文字会保留。')) {
+      return
+    }
+    patch({
+      indexName: record.indexName.trim() ? record.indexName : indexName(market.tsCode),
+      yearOpen: record.yearOpen ?? Number(s.yearOpen.toFixed(2)),
+      yearClose: record.yearClose ?? Number(s.yearClose.toFixed(2)),
+      yearChangePct: record.yearChangePct ?? Number(s.ytdPct.toFixed(2)),
+      annualHigh: {
+        date: record.annualHigh.date || formatTradeDate(s.yearHighDate),
+        value: record.annualHigh.value ?? Number(s.yearHigh.toFixed(2)),
+      },
+      annualLow: {
+        date: record.annualLow.date || formatTradeDate(s.yearLowDate),
+        value: record.annualLow.value ?? Number(s.yearLow.toFixed(2)),
+      },
+      actualSummary: existing ? `${existing}\n\n${summary}` : summary,
+    })
+    setFillNotice(existing ? '已将 Tushare 实盘摘要追加到现有走势描述之后；已填写的点位予以保留。' : '已从 Tushare 填入实盘指标与摘要。')
   }
 
   function exportOne() {
@@ -77,8 +112,16 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
 
   return (
     <article className="hzh-card record-card">
-      <h3>实际走势记录 · {year}</h3>
+      <div className="turning-head">
+        <h3>实际走势记录 · {year}</h3>
+        {market ? (
+          <button type="button" className="primary" onClick={fillFromTushare}>
+            一键填入 Tushare 实盘摘要
+          </button>
+        ) : null}
+      </div>
       <p className="hzh-lead">按立春年分别保存于本机 localStorage。自动保存，仅供个人复盘。</p>
+      {fillNotice ? <p className="hzh-note">{fillNotice}</p> : null}
       <p className="save-status">{savedAt ? `已保存 ${savedAt}` : record.updatedAt ? `上次保存 ${record.updatedAt.slice(11, 16)}` : '尚未保存'}</p>
 
       {indexYears.length ? (

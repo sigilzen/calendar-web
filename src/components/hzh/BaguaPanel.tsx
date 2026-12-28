@@ -21,6 +21,7 @@ import {
   QUICK_XING,
 } from '../../lib/hzh/relations'
 import { SourceBadge } from './SourceBadge'
+import { TushareYearBanner } from '../TushareYearBanner'
 
 interface BaguaPanelProps {
   year: number
@@ -153,6 +154,7 @@ export function BaguaPanel({ year }: BaguaPanelProps) {
           ))}
         </div>
       </article>
+      <TushareYearBanner year={year} compact />
     </section>
   )
 }

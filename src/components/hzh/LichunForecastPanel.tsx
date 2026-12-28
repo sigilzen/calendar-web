@@ -5,6 +5,7 @@ import { ELEMENTS } from '../../lib/hzh/wuxing'
 import { PROGRAM_NOTE } from '../../lib/hzh/sources'
 import { AnnualRecordForm } from './AnnualRecordForm'
 import { SourceBadge } from './SourceBadge'
+import { TushareYearBanner } from '../TushareYearBanner'
 
 interface LichunForecastPanelProps {
   year: number
@@ -158,6 +159,8 @@ export function LichunForecastPanel({ year, onYear }: LichunForecastPanelProps) 
           <a href={forecast.analysis.authorCase.sourceUrl} target="_blank" rel="noreferrer">{forecast.analysis.authorCase.sourceLabel}</a>
         </article>
       ) : null}
+
+      <TushareYearBanner year={year} showMonthly title={`当年股市实际走势 · Tushare 实盘 · ${year}`} />
 
       <AnnualRecordForm year={year} onYear={onYear} />
     </section>

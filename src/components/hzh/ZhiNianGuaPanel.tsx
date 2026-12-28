@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { SourceBadge } from './SourceBadge'
+import { TushareYearBanner } from '../TushareYearBanner'
 import { TRIGRAMS, type HexagramBits, type HexagramInfo } from '../../lib/hzh/hexagrams'
 import { HUANG_2020_MINGYI_CASE, getZhiNianGua } from '../../lib/hzh/zhinianGua'
 
@@ -389,6 +390,7 @@ export function ZhiNianGuaPanel({ year, onYear, onOpenLichun }: ZhiNianGuaPanelP
           </li>
         </ul>
       </article>
+      <TushareYearBanner year={year} compact />
     </section>
   )
 }

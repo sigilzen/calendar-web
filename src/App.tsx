@@ -8,6 +8,8 @@ import { TabNav } from './components/hzh/TabNav'
 import { YearGanZhiPanel } from './components/hzh/YearGanZhiPanel'
 import { ZhouTianPanel } from './components/hzh/ZhouTianPanel'
 import { ZhiNianGuaPanel } from './components/hzh/ZhiNianGuaPanel'
+import { TushareHeaderButton, TushareModal } from './components/TushareModal'
+import { TushareProvider } from './context/TushareContext'
 import { LichunBanner } from './components/LichunBanner'
 import { MonthGanzhiLabel } from './components/MonthGanzhiLabel'
 import { MonthGrid } from './components/MonthGrid'
@@ -51,7 +53,11 @@ function todayIso(now = new Date()): string {
   return isoDate(now.getFullYear(), now.getMonth() + 1, now.getDate())
 }
 
-export default function App() {
+interface AppContentProps {
+  onYearChange: (year: number) => void
+}
+
+function AppContent({ onYearChange }: AppContentProps) {
   const [prefs, setPrefs] = useState<DisplayPrefs>(() => loadPrefs())
   const year = prefs.year
   const [month, setMonth] = useState(() => defaultMonth(loadPrefs().year))
@@ -69,6 +75,10 @@ export default function App() {
   useEffect(() => {
     savePrefs(prefs)
   }, [prefs])
+
+  useEffect(() => {
+    onYearChange(year)
+  }, [year, onYearChange])
 
   useEffect(() => {
     document.title = tab === 'calendar' ? `${year} 电子日历牌` : `${year} · 黄智华节律研究`
@@ -223,6 +233,7 @@ export default function App() {
             <p className="source-line">{sourceLine || regionMeta.source}</p>
           </div>
           <div className="header-actions">
+            <TushareHeaderButton />
             {tab === 'calendar' ? (
               <>
                 <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
@@ -404,6 +415,16 @@ export default function App() {
       ) : null}
 
       <footer className="hzh-disclaimer-footer">{DISCLAIMER}</footer>
+      <TushareModal />
     </div>
+  )
+}
+
+export default function App() {
+  const [year, setYear] = useState(() => loadPrefs().year)
+  return (
+    <TushareProvider year={year}>
+      <AppContent onYearChange={setYear} />
+    </TushareProvider>
   )
 }

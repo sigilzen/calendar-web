@@ -809,3 +809,186 @@
     transform: rotate(90deg);
   }
 }
+
+/* Tushare 设置、行情与实盘对照 */
+:root { --ts-down: #1f7a4d; }
+.ts-up { color: var(--vermilion); }
+.ts-down { color: var(--ts-down); }
+
+.ts-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b3a89a;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.ts-dot.is-on { background: #2e9d57; box-shadow: 0 0 0 2px rgba(46, 157, 87, 0.18); }
+.ts-header-button { display: inline-flex; align-items: center; }
+
+.ts-banner-row,
+.ts-banner-head,
+.ts-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.ts-banner-row { justify-content: space-between; }
+.ts-banner-row p { margin: 0; color: var(--muted); }
+.ts-banner-head { justify-content: space-between; margin-bottom: 8px; }
+.ts-banner-head h3 { margin: 0; }
+.ts-banner.is-compact { padding-top: 10px; padding-bottom: 10px; }
+.ts-banner-actions button,
+.ts-banner-row button { padding: 0.35rem 0.7rem; font-size: 13px; }
+.ts-benchmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.ts-benchmark select,
+.ts-settings select,
+.ts-settings input,
+.ts-query input,
+.ts-query select {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  padding: 0.35rem 0.5rem;
+}
+
+.ts-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+.ts-kpi-strip div {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 6px 8px;
+  min-width: 0;
+}
+.ts-kpi-strip span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ts-kpi-strip small { display: block; font-size: 11px; }
+.ts-kpi-strip b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--serif);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.ts-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+}
+.ts-grid { stroke: var(--line); stroke-width: 1; }
+.ts-axis { fill: var(--muted); font-size: 11px; }
+.ts-callout text { font-size: 11px; font-family: var(--sans); }
+.ts-callout.is-high circle { fill: var(--vermilion); }
+.ts-callout.is-high text { fill: var(--vermilion); }
+.ts-callout.is-low circle { fill: var(--ts-down); }
+.ts-callout.is-low text { fill: var(--ts-down); }
+
+.ts-subhead { margin: 12px 0 6px; font-family: var(--serif); font-size: 15px; }
+.ts-month-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+}
+.ts-month-cell {
+  border: 1px solid var(--line);
+  padding: 6px 2px;
+  text-align: center;
+  font-size: 12px;
+}
+.ts-month-cell span { display: block; color: var(--muted); }
+.ts-month-cell b { display: block; margin-top: 2px; font-size: 12px; }
+
+.ts-error { color: var(--vermilion); }
+.ts-link-button {
+  border: 0;
+  background: transparent;
+  color: var(--indigo);
+  text-decoration: underline;
+  padding: 0;
+}
+.ts-turn-badge {
+  display: inline-block;
+  border: 1px solid currentColor;
+  padding: 0 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ts-turn-badge.is-high { color: var(--vermilion); }
+.ts-turn-badge.is-low { color: var(--ts-down); }
+
+.ts-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(36, 28, 20, 0.42);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 4vh 12px;
+  z-index: 40;
+  overflow: auto;
+}
+.ts-modal {
+  width: min(860px, 100%);
+  background: var(--paper-2);
+  border: 1px solid var(--ink);
+  box-shadow: var(--shadow);
+  padding: 16px 18px 20px;
+}
+.ts-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: 8px;
+}
+.ts-modal-head h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+.ts-modal-tabs { margin: 12px 0; }
+.ts-token-row { display: flex; gap: 8px; }
+.ts-token-row input { flex: 1 1 auto; min-width: 0; }
+.ts-settings .record-block input,
+.ts-settings .record-block select { width: 100%; }
+.ts-toggle { margin-top: 10px; align-items: flex-start; }
+.ts-actions { margin-top: 12px; }
+.ts-test { margin-top: 8px; }
+.ts-test.is-ok { color: var(--ts-down); }
+.ts-test.is-fail { color: var(--vermilion); }
+.ts-preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ts-preset-row button { padding: 0.3rem 0.6rem; font-size: 13px; }
+.ts-preset-row .is-on { background: var(--ink); border-color: var(--ink); color: #f7f1e6; }
+.ts-result-title { font-family: var(--serif); margin: 12px 0 4px; }
+.ts-bars-table td, .ts-bars-table th { white-space: nowrap; }
+
+@media (max-width: 1023px) {
+  .ts-kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ts-month-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .ts-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ts-month-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ts-modal { padding: 12px; }
+  .ts-modal-head h2 { font-size: 18px; }
+}
+

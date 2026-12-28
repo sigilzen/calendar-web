@@ -1,6 +1,7 @@
 import { analyzeYear, fireSummaryLabel } from '../../lib/hzh/yearAnalysis'
 import { INDUSTRY_BY_ELEMENT, INDUSTRY_NOTES } from '../../lib/hzh/wuxing'
 import { SourceBadge } from './SourceBadge'
+import { GanZhiMarketCompare } from '../TushareMarketBlocks'
 
 interface YearGanZhiPanelProps {
   year: number
@@ -102,6 +103,8 @@ export function YearGanZhiPanel({ year, onYear }: YearGanZhiPanelProps) {
           上一个相同干支年：{analysis.jiazi.prevYear}；下一个：{analysis.jiazi.nextYear}。
         </p>
       </article>
+
+      <GanZhiMarketCompare year={year} fireLevel={analysis.fireLevel} fireSummary={fireSummaryLabel(analysis)} />
 
       <article className="hzh-card">
         <h3>作者原文案例</h3>

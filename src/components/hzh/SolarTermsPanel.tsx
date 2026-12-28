@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTushare } from '../../context/tushareStore'
 import { AUTHOR_TURNING_MONTHS } from '../../lib/hzh/authorCases'
 import {
   jieMonthsOfYear,
@@ -7,6 +8,15 @@ import {
   solarTermsOfYear,
   windowAround,
 } from '../../lib/hzh/solarTerms'
+import {
+  computeSolarTermMarketImpact,
+  formatPct,
+  formatPoint,
+  formatTradeDate,
+  indexName,
+  pctClass,
+} from '../../services/tushare'
+import { TushareYearBanner } from '../TushareYearBanner'
 import { SourceBadge } from './SourceBadge'
 
 interface SolarTermsPanelProps {
@@ -20,6 +30,16 @@ export function SolarTermsPanel({ year }: SolarTermsPanelProps) {
   const [anchor, setAnchor] = useState(`${year}-03-08`)
   const windows = useMemo(() => sixtyDayWindows(anchor, 6), [anchor])
   const turning = AUTHOR_TURNING_MONTHS.filter((item) => item.year === year)
+  const ts = useTushare()
+  const market = ts.yearMarketData && ts.yearMarketData.year === year ? ts.yearMarketData : null
+  const impacts = useMemo(() => {
+    if (!market) return null
+    const list = computeSolarTermMarketImpact(
+      market.contextRows,
+      terms.filter((item) => item.iso).map((item) => ({ name: item.name, iso: item.iso })),
+    )
+    return new Map(list.map((item) => [item.name, item]))
+  }, [market, terms])
 
   return (
     <section className="hzh-panel">
@@ -30,6 +50,8 @@ export function SolarTermsPanel({ year }: SolarTermsPanelProps) {
           交节时刻由 lunar-javascript 现场计算。八大节令高亮。日历页本身不加节气变盘窗标记，以免改动原有月历外观。
         </p>
       </header>
+
+      <TushareYearBanner year={year} compact title={`节气前后实盘 · Tushare · ${year}`} />
 
       <article className="hzh-card">
         <h3>作者与书目要点</h3>
@@ -51,11 +73,15 @@ export function SolarTermsPanel({ year }: SolarTermsPanelProps) {
         <div className="table-wrap">
           <table className="hzh-table">
             <thead>
-              <tr><th>节气</th><th>交节</th><th>标记</th><th>前后 {windowDays} 天</th></tr>
+              <tr>
+                <th>节气</th><th>交节</th><th>标记</th><th>前后 {windowDays} 天</th>
+                {impacts ? (<><th>最近交易日收盘</th><th>前5日涨跌</th><th>后5日涨跌</th><th>阶段拐点</th></>) : null}
+              </tr>
             </thead>
             <tbody>
               {terms.map((item) => {
                 const win = item.iso ? windowAround(item.iso, windowDays) : null
+                const hit = impacts?.get(item.name)
                 return (
                   <tr key={item.name} className={item.major ? 'is-major' : ''}>
                     <td>{item.name}</td>
@@ -66,11 +92,28 @@ export function SolarTermsPanel({ year }: SolarTermsPanelProps) {
                       {item.cold ? '大底类节气' : ''}
                     </td>
                     <td>{win ? `${win.start} ～ ${win.end}` : '—'}</td>
+                    {impacts ? (
+                      <>
+                        <td>{hit?.t0Date ? `${formatPoint(hit.t0Close)}（${formatTradeDate(hit.t0Date).slice(5)}）` : '—'}</td>
+                        <td className={pctClass(hit?.before5Pct)}>{formatPct(hit?.before5Pct)}</td>
+                        <td className={pctClass(hit?.after5Pct)}>{formatPct(hit?.after5Pct)}</td>
+                        <td>
+                          {hit?.turning ? (
+                            <span className={`ts-turn-badge ${hit.turning === '阶段高点' ? 'is-high' : 'is-low'}`}>{hit.turning}</span>
+                          ) : '—'}
+                        </td>
+                      </>
+                    ) : null}
                   </tr>
                 )
               })}
             </tbody>
           </table>
+          {impacts && market ? (
+            <p className="hzh-note">
+              实盘列来自 Tushare {indexName(market.tsCode)}（{market.tsCode}）。“最近交易日”取交节当日，休市则取之后最近交易日；前/后 5 日按 5 个交易日收盘计算。“阶段高点/低点”表示该交易日最高/最低价为前后各 5 个交易日窗口内的极值。
+            </p>
+          ) : null}
         </div>
       </article>
 

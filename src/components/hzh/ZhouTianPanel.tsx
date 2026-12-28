@@ -11,6 +11,7 @@ import {
   zhouTianTable,
 } from '../../lib/hzh/cycles'
 import { SourceBadge } from './SourceBadge'
+import { TushareYearBanner } from '../TushareYearBanner'
 
 interface ZhouTianPanelProps {
   year: number
@@ -149,6 +150,7 @@ export function ZhouTianPanel({ year }: ZhouTianPanelProps) {
           </table>
         </div>
       </article>
+      <TushareYearBanner year={year} compact />
     </section>
   )
 }

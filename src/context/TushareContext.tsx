@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  clearTushareConfig,
+  fetchYearIndexDaily,
+  isConfigured as configIsConfigured,
+  loadTushareConfig,
+  sanitizeConfig,
+  saveTushareConfig,
+  yearDataAvailable,
+  type TushareConfig,
+  type YearMarketData,
+} from '../services/tushare'
+import { TushareContext, type ModalSection, type TushareContextValue } from './tushareStore'
+
+interface FetchResult {
+  key: string
+  data: YearMarketData | null
+  error: string | null
+}
+
+export function TushareProvider({ year, children }: { year: number; children: ReactNode }) {
+  const [config, setConfigState] = useState<TushareConfig>(() => loadTushareConfig())
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [modalSection, setModalSection] = useState<ModalSection>('settings')
+  const [refreshTick, setRefreshTick] = useState(0)
+  const [result, setResult] = useState<FetchResult>({ key: '', data: null, error: null })
+  const forceRef = useRef(false)
+
+  const configured = configIsConfigured(config)
+  const availability = yearDataAvailable(year)
+  const unavailableReason = configured && !availability.ok ? availability.reason : null
+  const activeKey = configured && availability.ok
+    ? `${config.apiUrl}|${config.useProxy}|${config.token}|${config.defaultIndex}|${year}|${refreshTick}`
+    : ''
+
+  const setConfig = useCallback((next: TushareConfig) => {
+    const clean = sanitizeConfig(next)
+    saveTushareConfig(clean)
+    setConfigState(clean)
+  }, [])
+
+  const clearConfig = useCallback(() => {
+    clearTushareConfig()
+    setConfigState(loadTushareConfig())
+    setResult({ key: '', data: null, error: null })
+  }, [])
+
+  const openSettings = useCallback((section: ModalSection = 'settings') => {
+    setModalSection(section)
+    setSettingsOpen(true)
+  }, [])
+
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
+
+  const refreshYearData = useCallback(() => {
+    forceRef.current = true
+    setRefreshTick((tick) => tick + 1)
+  }, [])
+
+  useEffect(() => {
+    if (!activeKey) return
+    let cancelled = false
+    const force = forceRef.current
+    forceRef.current = false
+    fetchYearIndexDaily(config, config.defaultIndex, year, { force })
+      .then((data) => {
+        if (!cancelled) setResult({ key: activeKey, data, error: null })
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setResult({ key: activeKey, data: null, error: err instanceof Error ? err.message : String(err) })
+      })
+    return () => { cancelled = true }
+  }, [activeKey, config, year])
+
+  const matched = Boolean(activeKey) && result.key === activeKey
+  const loading = Boolean(activeKey) && !matched
+  const yearMarketData = matched ? result.data : null
+  const error = matched ? result.error : null
+
+  const value = useMemo<TushareContextValue>(() => ({
+    config,
+    setConfig,
+    clearConfig,
+    isConfigured: configured,
+    settingsOpen,
+    modalSection,
+    setModalSection,
+    openSettings,
+    closeSettings,
+    selectedYear: year,
+    yearMarketData,
+    loading,
+    error,
+    unavailableReason,
+    refreshYearData,
+  }), [config, setConfig, clearConfig, configured, settingsOpen, modalSection, openSettings, closeSettings, year, yearMarketData, loading, error, unavailableReason, refreshYearData])
+
+  return <TushareContext.Provider value={value}>{children}</TushareContext.Provider>
+}
