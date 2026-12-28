@@ -45,7 +45,7 @@ export function TushareYearBanner({ year, compact = false, showMonthly = false, 
         <div className="ts-banner-row">
           <p>
             <span className="ts-dot" aria-hidden="true" />
-            配置 Tushare API 与 Token 后，可实时拉取 {year} 年 A 股实盘走势与涨跌数据
+            配置本地 Tushare Token，或在 Vercel 环境变量中设置 TUSHARE_TOKEN 后，可实时拉取 {year} 年 A 股实盘走势与涨跌数据
           </p>
           <button type="button" onClick={() => ts.openSettings('settings')}>配置 Tushare</button>
         </div>

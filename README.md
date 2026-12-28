@@ -17,6 +17,16 @@ npm run build
 
 构建产物位于 `dist/`，可直接部署到 Vercel 等静态托管。
 
+## Tushare 多设备同步
+
+在 Vercel 项目的 Environment Variables 中配置：
+
+- `TUSHARE_TOKEN`：Tushare Pro Token（仅服务端可见，不会返回给浏览器）
+- `TUSHARE_API_URL`：可选，默认 `https://api.tushare.pro`
+- `TUSHARE_DEFAULT_INDEX`：可选，默认 `000001.SH`
+
+配置后，任意设备打开站点即可通过同源 `/api/tushare` 拉取行情，无需在每台设备重复填写 Token。若某台设备在设置中保存了本地 Token，则优先使用该本地覆盖配置。
+
 ## 历法说明
 
 - 农历、二十四节气、干支使用 `lunar-javascript`。

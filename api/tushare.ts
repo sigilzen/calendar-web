@@ -1,7 +1,10 @@
 /**
  * Vercel Serverless Function: same-origin proxy for Tushare Pro.
- * Browser POST /api/tushare { api_name, token, params, fields, targetUrl? }
- * is forwarded to targetUrl (default https://api.tushare.pro) to avoid CORS.
+ *
+ * GET  /api/tushare  → public server-config status (never includes TUSHARE_TOKEN)
+ * POST /api/tushare  → { api_name, token?, params, fields, targetUrl?, useServerEnv? }
+ *   forwarded to Tushare. A non-empty request token is a local browser override;
+ *   an empty/omitted token (or useServerEnv: true) falls back to Vercel env vars.
  */
 
 interface ProxyBody {
@@ -10,15 +13,35 @@ interface ProxyBody {
   params?: unknown
   fields?: unknown
   targetUrl?: unknown
+  useServerEnv?: unknown
 }
 
 const DEFAULT_TARGET = 'https://api.tushare.pro'
+const DEFAULT_INDEX = '000001.SH'
+const MISSING_TOKEN_ERROR = '未配置 Tushare Token（请在设置中填写或在 Vercel 环境变量中配置 TUSHARE_TOKEN）'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   })
+}
+
+function envValue(name: 'TUSHARE_TOKEN' | 'TUSHARE_API_URL' | 'TUSHARE_DEFAULT_INDEX'): string {
+  const value = process.env[name]
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+function defaultApiUrl(): string {
+  return envValue('TUSHARE_API_URL') || DEFAULT_TARGET
+}
+
+function defaultIndex(): string {
+  return envValue('TUSHARE_DEFAULT_INDEX') || DEFAULT_INDEX
+}
+
+function serverToken(): string {
+  return envValue('TUSHARE_TOKEN')
 }
 
 function isBlockedHost(hostname: string): boolean {
@@ -50,9 +73,24 @@ function resolveTarget(raw: unknown): URL | null {
   return url
 }
 
-async function handle(request: Request): Promise<Response> {
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204 })
-  if (request.method !== 'POST') return json({ error: '仅支持 POST' }, 405)
+function requestToken(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim() : ''
+}
+
+function shouldUseServerEnv(body: ProxyBody): boolean {
+  if (body.useServerEnv === true) return true
+  return !requestToken(body.token)
+}
+
+function handleGet(): Response {
+  return json({
+    serverConfigured: Boolean(serverToken()),
+    defaultApiUrl: defaultApiUrl(),
+    defaultIndex: defaultIndex(),
+  })
+}
+
+async function handlePost(request: Request): Promise<Response> {
   let body: ProxyBody
   try {
     body = (await request.json()) as ProxyBody
@@ -62,10 +100,15 @@ async function handle(request: Request): Promise<Response> {
   if (typeof body.api_name !== 'string' || !/^[a-zA-Z0-9_]{1,64}$/.test(body.api_name)) {
     return json({ error: '缺少或非法的 api_name' }, 400)
   }
-  if (typeof body.token !== 'string' || !body.token.trim()) {
-    return json({ error: '缺少 token' }, 400)
-  }
-  const target = resolveTarget(body.targetUrl)
+
+  const useServerEnv = shouldUseServerEnv(body)
+  const token = useServerEnv ? serverToken() : requestToken(body.token)
+  if (!token) return json({ error: MISSING_TOKEN_ERROR }, 400)
+
+  const targetRaw = useServerEnv
+    ? defaultApiUrl()
+    : (typeof body.targetUrl === 'string' && body.targetUrl.trim() ? body.targetUrl.trim() : defaultApiUrl())
+  const target = resolveTarget(targetRaw)
   if (!target) return json({ error: 'targetUrl 不是允许的 http(s) 地址' }, 400)
 
   const controller = new AbortController()
@@ -76,7 +119,7 @@ async function handle(request: Request): Promise<Response> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         api_name: body.api_name,
-        token: body.token,
+        token,
         params: body.params && typeof body.params === 'object' ? body.params : {},
         fields: typeof body.fields === 'string' ? body.fields : '',
       }),
@@ -94,10 +137,18 @@ async function handle(request: Request): Promise<Response> {
     })
   } catch (error) {
     const aborted = error instanceof Error && error.name === 'AbortError'
-    return json({ error: aborted ? 'Tushare 上游请求超时' : `无法连接 Tushare 上游：${error instanceof Error ? error.message : String(error)}` }, 502)
+    const detail = error instanceof Error ? error.message : String(error)
+    const safeDetail = token && detail.includes(token) ? '上游请求失败' : detail
+    return json({ error: aborted ? 'Tushare 上游请求超时' : `无法连接 Tushare 上游：${safeDetail}` }, 502)
   } finally {
     clearTimeout(timer)
   }
+}
+
+async function handle(request: Request): Promise<Response> {
+  if (request.method === 'GET') return handleGet()
+  if (request.method === 'POST') return handlePost(request)
+  return json({ error: '仅支持 GET 与 POST' }, 405)
 }
 
 export default { fetch: handle }

@@ -1,12 +1,23 @@
 import {
   buildYearSummaryText,
+  callTushare,
   computeSolarTermMarketImpact,
   computeYearStats,
+  DEFAULT_TUSHARE_CONFIG,
   detectSecurityKind,
+  fetchSecurityQuery,
+  fetchTushareServerStatus,
+  fetchYearIndexDaily,
+  getActiveSource,
+  isConfigured,
+  isEffectivelyConfigured,
   parseTushareResponse,
+  parseTushareServerStatus,
   rowsToBars,
+  testTushareConnection,
   TushareError,
 } from '../src/services/tushare.ts'
+import tushareApi from '../api/tushare.ts'
 
 let failed = 0
 function assert(cond, msg) {
@@ -141,6 +152,174 @@ assert(impacts[0].after5Pct < 0, 'decline after the peak is negative')
 const without = seq.filter((item) => item.trade_date !== '20240106')
 const weekend = computeSolarTermMarketImpact(without, [{ name: '休市', iso: '2024-01-06' }])
 assert(weekend[0].t0Date === '20240107', 'non-trading term date maps to next trading day')
+
+// --- server-env mode ---
+const emptyConfig = { ...DEFAULT_TUSHARE_CONFIG, token: '' }
+const localConfig = { ...DEFAULT_TUSHARE_CONFIG, token: 'local-token' }
+const serverOn = { checked: true, serverConfigured: true, defaultApiUrl: 'https://api.tushare.pro', defaultIndex: '000001.SH' }
+const serverOff = { checked: true, serverConfigured: false }
+
+assert(isConfigured(emptyConfig) === false, 'local isConfigured is false without token')
+assert(isEffectivelyConfigured(emptyConfig, serverOn) === true, 'effective isConfigured is true with server env')
+assert(isEffectivelyConfigured(emptyConfig, serverOff) === false, 'effective isConfigured is false without token or server env')
+assert(isEffectivelyConfigured(localConfig, serverOff) === true, 'effective isConfigured is true with local token')
+assert(getActiveSource(localConfig, serverOn) === 'local', 'local token wins over server env')
+assert(getActiveSource(emptyConfig, serverOn) === 'server', 'empty local token uses server source')
+assert(getActiveSource(emptyConfig, serverOff) === 'none', 'no token and no server env is none')
+
+const parsedStatus = parseTushareServerStatus({
+  serverConfigured: true,
+  defaultApiUrl: 'https://api.tushare.pro',
+  defaultIndex: '000300.SH',
+  token: 'should-not-be-copied',
+  TUSHARE_TOKEN: 'should-not-be-copied',
+})
+assert(parsedStatus.serverConfigured === true && parsedStatus.defaultIndex === '000300.SH', 'parse server status fields')
+assert(!('token' in parsedStatus) && !JSON.stringify(parsedStatus).includes('should-not-be-copied'), 'parsed server status never keeps a token')
+
+const offlineStatus = await fetchTushareServerStatus(async () => {
+  throw new Error('offline')
+})
+assert(offlineStatus.checked === true && offlineStatus.serverConfigured === false, 'offline GET /api/tushare falls back to serverConfigured false')
+
+const missingApiStatus = await fetchTushareServerStatus(async () => new Response('not found', { status: 404 }))
+assert(missingApiStatus.serverConfigured === false, 'static preview 404 is treated as serverConfigured false')
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+const tradeCalOk = {
+  code: 0,
+  msg: null,
+  data: { fields: ['cal_date', 'is_open'], items: [['20240102', 1]] },
+}
+const indexDailyOk = {
+  code: 0,
+  msg: null,
+  data: {
+    fields: ['ts_code', 'trade_date', 'open', 'high', 'low', 'close', 'pre_close', 'change', 'pct_chg', 'vol', 'amount'],
+    items: [['000001.SH', '20240102', 2972.78, 2976.27, 2962.28, 2974.93, 2974.93, 0, 0, 280000000, 330000000]],
+  },
+}
+
+let captured = null
+const serverFetch = async (url, init) => {
+  captured = { url, body: JSON.parse(String(init?.body ?? '{}')) }
+  if (captured.body.api_name === 'trade_cal') return jsonResponse(tradeCalOk)
+  return jsonResponse(indexDailyOk)
+}
+
+await callTushare(emptyConfig, { api_name: 'index_daily', params: { ts_code: '000001.SH' } }, { fetchImpl: serverFetch, useServerEnv: true })
+assert(captured.url === '/api/tushare', 'server-env callTushare posts to /api/tushare')
+assert(captured.body.token === '', 'server-env callTushare sends empty token')
+assert(captured.body.useServerEnv === true, 'server-env callTushare sets useServerEnv')
+assert(!('targetUrl' in captured.body), 'server-env callTushare does not send a client targetUrl')
+
+captured = null
+await fetchYearIndexDaily(emptyConfig, '000001.SH', 2024, { fetchImpl: serverFetch, useServerEnv: true, force: true })
+assert(captured.url === '/api/tushare' && captured.body.token === '' && captured.body.useServerEnv === true, 'fetchYearIndexDaily routes through server env')
+
+captured = null
+await fetchSecurityQuery(emptyConfig, '000001.SH', '20240101', '20240131', 'index', { fetchImpl: serverFetch, useServerEnv: true, force: true })
+assert(captured.url === '/api/tushare' && captured.body.token === '' && captured.body.useServerEnv === true, 'fetchSecurityQuery routes through server env')
+
+captured = null
+const testResult = await testTushareConnection(emptyConfig, { fetchImpl: serverFetch, useServerEnv: true })
+assert(testResult.ok === true, 'testTushareConnection works in server-env mode with blank local token')
+assert(captured.url === '/api/tushare' && captured.body.token === '', 'testTushareConnection posts empty token in server-env mode')
+
+let localBlocked = null
+try {
+  await callTushare(emptyConfig, { api_name: 'trade_cal' }, { fetchImpl: serverFetch })
+} catch (error) {
+  localBlocked = error
+}
+assert(localBlocked instanceof TushareError && localBlocked.kind === 'config', 'callTushare still requires a token when server env is not used')
+
+const SECRET = 'super-secret-tushare-token-do-not-leak'
+const previousToken = process.env.TUSHARE_TOKEN
+const previousUrl = process.env.TUSHARE_API_URL
+const previousIndex = process.env.TUSHARE_DEFAULT_INDEX
+process.env.TUSHARE_TOKEN = SECRET
+process.env.TUSHARE_API_URL = 'https://api.tushare.pro'
+process.env.TUSHARE_DEFAULT_INDEX = '000300.SH'
+
+try {
+  const getRes = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'GET' }))
+  const getText = await getRes.text()
+  const getBody = JSON.parse(getText)
+  assert(getRes.status === 200, 'GET /api/tushare returns 200')
+  assert(getRes.headers.get('Cache-Control') === 'no-store', 'GET /api/tushare sets Cache-Control no-store')
+  assert(getBody.serverConfigured === true, 'GET reports serverConfigured true when TUSHARE_TOKEN is set')
+  assert(getBody.defaultApiUrl === 'https://api.tushare.pro', 'GET returns defaultApiUrl')
+  assert(getBody.defaultIndex === '000300.SH', 'GET returns defaultIndex from env')
+  assert(!getText.includes(SECRET) && !('token' in getBody) && !('TUSHARE_TOKEN' in getBody), 'GET never leaks TUSHARE_TOKEN')
+
+  const putRes = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'PUT' }))
+  const putBody = await putRes.json()
+  assert(putRes.status === 405 && typeof putBody.error === 'string', 'non GET/POST methods return 405 JSON')
+  assert(!JSON.stringify(putBody).includes(SECRET), '405 response never leaks TUSHARE_TOKEN')
+
+  const originalFetch = globalThis.fetch
+  let upstreamBody = null
+  globalThis.fetch = async (url, init) => {
+    upstreamBody = { url: String(url), body: JSON.parse(String(init?.body ?? '{}')) }
+    return jsonResponse(tradeCalOk)
+  }
+  try {
+    const serverPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
+    }))
+    const serverPostText = await serverPost.text()
+    assert(serverPost.status === 200, 'POST with empty token uses server env')
+    assert(upstreamBody.body.token === SECRET, 'server injects TUSHARE_TOKEN upstream')
+    assert(!serverPostText.includes(SECRET), 'POST success response never leaks TUSHARE_TOKEN')
+
+    const localPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_name: 'trade_cal', token: 'browser-override', targetUrl: 'https://api.tushare.pro', params: {}, fields: '' }),
+    }))
+    assert(localPost.status === 200, 'POST with local token override succeeds')
+    assert(upstreamBody.body.token === 'browser-override', 'local override token is forwarded instead of server token')
+
+    const blocked = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_name: 'trade_cal', token: 'browser-override', targetUrl: 'http://127.0.0.1/secret', params: {}, fields: '' }),
+    }))
+    const blockedBody = await blocked.json()
+    assert(blocked.status === 400, 'SSRF protection still blocks localhost targetUrl')
+    assert(!JSON.stringify(blockedBody).includes(SECRET), 'SSRF error never leaks TUSHARE_TOKEN')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+
+  delete process.env.TUSHARE_TOKEN
+  const missing = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ api_name: 'trade_cal', token: '', params: {}, fields: '' }),
+  }))
+  const missingBody = await missing.json()
+  assert(missing.status === 400, 'POST without token or server env returns 400')
+  assert(missingBody.error === '未配置 Tushare Token（请在设置中填写或在 Vercel 环境变量中配置 TUSHARE_TOKEN）', 'missing token error message matches spec')
+  assert(!JSON.stringify(missingBody).includes(SECRET), 'missing-token error never leaks TUSHARE_TOKEN')
+
+  const getOff = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'GET' }))
+  const getOffBody = await getOff.json()
+  assert(getOffBody.serverConfigured === false, 'GET reports serverConfigured false when TUSHARE_TOKEN is unset')
+} finally {
+  if (previousToken === undefined) delete process.env.TUSHARE_TOKEN
+  else process.env.TUSHARE_TOKEN = previousToken
+  if (previousUrl === undefined) delete process.env.TUSHARE_API_URL
+  else process.env.TUSHARE_API_URL = previousUrl
+  if (previousIndex === undefined) delete process.env.TUSHARE_DEFAULT_INDEX
+  else process.env.TUSHARE_DEFAULT_INDEX = previousIndex
+}
 
 if (failed) {
   console.error('\n' + failed + ' assertion(s) failed')

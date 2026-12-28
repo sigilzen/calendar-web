@@ -19,13 +19,39 @@ import {
 } from '../services/tushare'
 import { MarketLineChart } from './MarketLineChart'
 
+function ServerStatusBanner() {
+  const { config, serverStatus } = useTushare()
+  const localToken = Boolean(config.token.trim())
+  if (serverStatus.serverConfigured && !localToken) {
+    return (
+      <p className="ts-status-banner is-server">
+        已启用服务端云端配置（Vercel 环境变量），手机/电脑多设备打开即自动同步，无需重复填写 Token。
+      </p>
+    )
+  }
+  if (serverStatus.serverConfigured && localToken) {
+    return (
+      <p className="ts-status-banner is-local">
+        当前正使用本地浏览器覆盖配置；清空本地 Token 后将自动恢复使用服务端云端配置。
+      </p>
+    )
+  }
+  return (
+    <p className="ts-status-banner is-none">
+      在 Vercel 项目环境变量中设置 <code>TUSHARE_TOKEN</code>（以及可选的 <code>TUSHARE_API_URL</code>）后，即可在多设备上自动同步，无需每台设备重复填写 Token。
+    </p>
+  )
+}
+
 function SettingsSection() {
-  const { config, setConfig, clearConfig } = useTushare()
+  const { config, setConfig, clearConfig, serverStatus } = useTushare()
   const [draft, setDraft] = useState<TushareConfig>(config)
   const [showToken, setShowToken] = useState(false)
   const [testing, setTesting] = useState(false)
   const [result, setResult] = useState<ConnectionTestResult | null>(null)
   const [saved, setSaved] = useState('')
+  const canUseServerEnv = serverStatus.serverConfigured && !draft.token.trim()
+  const canTest = Boolean(draft.token.trim()) || canUseServerEnv
 
   function patch(partial: Partial<TushareConfig>) {
     setDraft((current) => ({ ...current, ...partial }))
@@ -35,7 +61,7 @@ function SettingsSection() {
   async function onTest() {
     setTesting(true)
     setResult(null)
-    const res = await testTushareConnection(draft)
+    const res = await testTushareConnection(draft, { useServerEnv: canUseServerEnv })
     setResult(res)
     setTesting(false)
   }
@@ -54,6 +80,7 @@ function SettingsSection() {
 
   return (
     <div className="ts-settings">
+      <ServerStatusBanner />
       <label className="record-block">API 接口地址
         <input
           value={draft.apiUrl}
@@ -75,14 +102,14 @@ function SettingsSection() {
             type={showToken ? 'text' : 'password'}
             value={draft.token}
             onChange={(event) => patch({ token: event.target.value })}
-            placeholder="Tushare Pro Token"
+            placeholder={serverStatus.serverConfigured ? '留空则使用服务端云端 Token' : 'Tushare Pro Token'}
             autoComplete="off"
             spellCheck={false}
           />
           <button type="button" onClick={() => setShowToken((value) => !value)}>{showToken ? '隐藏' : '显示'}</button>
         </span>
       </label>
-      <p className="hzh-note">Token 仅保存在本机浏览器 localStorage，不会写入代码或上传到其他服务器（启用同源代理时仅经本站 /api/tushare 转发）。</p>
+      <p className="hzh-note">本地 Token 仅保存在本机浏览器 localStorage。启用服务端云端配置时，Token 只存在于 Vercel 环境变量，浏览器请求不会带回该 Token。</p>
 
       <label className="record-block">默认基准指数
         <select value={draft.defaultIndex} onChange={(event) => patch({ defaultIndex: event.target.value })}>
@@ -91,7 +118,7 @@ function SettingsSection() {
       </label>
 
       <div className="record-actions ts-actions">
-        <button type="button" onClick={() => void onTest()} disabled={testing || !draft.token.trim()}>{testing ? '测试中…' : '测试连接'}</button>
+        <button type="button" onClick={() => void onTest()} disabled={testing || !canTest}>{testing ? '测试中…' : '测试连接'}</button>
         <button type="button" className="primary" onClick={onSave}>保存设置</button>
         <button type="button" className="ghost" onClick={onClear}>清除配置</button>
         {saved ? <span className="save-status">{saved}</span> : null}
@@ -106,7 +133,7 @@ function SettingsSection() {
 }
 
 function QuerySection() {
-  const { config, isConfigured, openSettings, selectedYear } = useTushare()
+  const { config, isConfigured, openSettings, selectedYear, activeSource } = useTushare()
   const [code, setCode] = useState(config.defaultIndex)
   const [kind, setKind] = useState<SecurityKind | 'auto'>('auto')
   const [start, setStart] = useState(`${selectedYear}-01-01`)
@@ -121,7 +148,7 @@ function QuerySection() {
     setLoading(true)
     setError('')
     try {
-      const res = await fetchSecurityQuery(config, code, start.replace(/-/g, ''), end.replace(/-/g, ''), kind, { force })
+      const res = await fetchSecurityQuery(config, code, start.replace(/-/g, ''), end.replace(/-/g, ''), kind, { force, useServerEnv: activeSource === 'server' })
       setResult(res)
       if (!res.bars.length) setError(`${res.tsCode} 在该区间没有返回 ${res.apiName} 数据，请确认代码类型（指数/个股）与日期区间。`)
     } catch (err) {
@@ -135,7 +162,7 @@ function QuerySection() {
   if (!isConfigured) {
     return (
       <div className="ts-query">
-        <p>尚未配置 Tushare Token，无法查询行情。</p>
+        <p>尚未配置 Tushare Token，且服务端也未启用云端配置，无法查询行情。</p>
         <button type="button" className="primary" onClick={() => openSettings('settings')}>前往接口设置</button>
       </div>
     )
