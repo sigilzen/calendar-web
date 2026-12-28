@@ -25,6 +25,11 @@
 html, body, #root {
   margin: 0;
   min-height: 100%;
+  max-width: 100%;
+}
+
+html, body {
+  overflow-x: clip;
 }
 
 body {
@@ -429,6 +434,16 @@ button.primary, .segmented .is-on, .month-jump .is-on {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.8fr);
   gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+.calendar-panel,
+.detail-card,
+.calendar-extras,
+.month-grid,
+.year-month {
+  min-width: 0;
 }
 
 .calendar-panel, .detail-card, .year-month {
@@ -446,7 +461,7 @@ button.primary, .segmented .is-on, .month-jump .is-on {
 
 .month-grid.has-iso .weekday-row,
 .month-grid.has-iso .week-row {
-  grid-template-columns: 28px repeat(7, minmax(0, 1fr));
+  grid-template-columns: minmax(18px, 28px) repeat(7, minmax(0, 1fr));
 }
 
 .weekday-row {
@@ -533,6 +548,7 @@ button.primary, .segmented .is-on, .month-jump .is-on {
 }
 
 .caption, .lunar, .ganzhi, .lichun-shift, .tkdc-day {
+  max-width: 100%;
   white-space: nowrap;
 }
 
@@ -628,7 +644,10 @@ button.primary, .segmented .is-on, .month-jump .is-on {
   font-size: 12px;
 }
 
-.detail-grid dd { margin: 2px 0 0; }
+.detail-grid dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
 
 .yiji {
   margin-top: 12px;
@@ -892,14 +911,58 @@ body.ink-saver .tkdc-day {
   }
 }
 
-@media (max-width: 900px) {
-  .main-layout, .year-overview {
-    grid-template-columns: 1fr;
+@media (max-width: 1023px) {
+  .app-shell {
+    width: min(1180px, calc(100% - 16px));
+    margin: 10px auto 24px;
+    padding: 12px 12px 16px;
   }
 
-  .app-shell { padding: 14px; }
+  .main-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-  .day-cell { min-height: 98px; }
+  .calendar-panel {
+    display: contents;
+  }
+
+  .month-grid-screen {
+    order: 1;
+    width: 100%;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    padding: 10px 8px 8px;
+  }
+
+  .detail-card {
+    order: 2;
+    width: 100%;
+  }
+
+  .calendar-extras {
+    order: 3;
+    width: 100%;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    padding: 10px 12px 12px;
+  }
+
+  .calendar-extras .legend,
+  .calendar-extras .holiday-note {
+    margin-top: 0;
+  }
+
+  .calendar-extras .holiday-strip {
+    margin-top: 10px;
+  }
+
+  .year-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .day-cell { min-height: 86px; }
 
   .solar { font-size: 18px; }
 
@@ -908,12 +971,6 @@ body.ink-saver .tkdc-day {
   .month-ganzhi { font-size: 14px; }
 
   .caption, .lunar, .ganzhi { font-size: 10px; }
-
-  .day-cell.is-lichun .caption,
-  .day-cell.is-lichun .lichun-shift {
-    font-size: 8px;
-    letter-spacing: 0;
-  }
 
   .tkdc-day {
     font-size: 9px;
@@ -934,44 +991,317 @@ body.ink-saver .tkdc-day {
     line-height: 1.15;
   }
 
-  .month-jump { grid-template-columns: repeat(6, 1fr); }
+  .month-jump { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 
   .print-stage { overflow-x: hidden; }
+
+  .print-toolbar {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+
+  .print-actions {
+    width: 100%;
+  }
 }
 
 @media (max-width: 640px) {
+  .app-shell {
+    width: calc(100% - 10px);
+    margin: 6px auto 16px;
+    padding: 10px 8px 12px;
+  }
+
+  .plaque-header {
+    gap: 6px;
+    padding-bottom: 8px;
+  }
+
+  .plaque-topbar,
+  .plaque-identity,
+  .header-subrow {
+    gap: 6px 10px;
+  }
+
   .month-nav {
     align-items: stretch;
+    gap: 6px;
+    margin-bottom: 8px;
   }
 
   .month-title {
     flex: 1 1 100%;
     order: -1;
+    min-width: 0;
+  }
+
+  .month-title p {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  .month-nav > button {
+    flex: 1 1 auto;
+    padding: 0.42rem 0.55rem;
+    font-size: 13px;
   }
 
   .lichun-stamp {
     white-space: normal;
   }
 
+  .lichun-banner {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .lichun-banner-head {
+    gap: 4px 8px;
+  }
+
   .lichun-pillars {
     justify-content: space-between;
-    gap: 6px;
+    gap: 4px;
   }
 
   .lichun-pillar {
     min-width: 0;
     flex: 1 1 0;
-    padding-left: 2px;
-    padding-right: 2px;
+    padding: 1px 2px 0;
+  }
+
+  .lichun-pillar-label {
+    font-size: 10px;
+    letter-spacing: 0.08em;
   }
 
   .lichun-stem,
   .lichun-branch {
-    font-size: 20px;
+    font-size: 18px;
+  }
+
+  .lichun-stamp,
+  .lichun-handover,
+  .lichun-year-line,
+  .source-line,
+  .brand-sub {
+    font-size: 11px;
   }
 
   .brand-block h1 {
-    font-size: 26px;
+    font-size: 22px;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-title {
+    letter-spacing: 0.1em;
+  }
+
+  .ganzhi-line {
+    font-size: 15px;
+  }
+
+  .lunar-line {
+    font-size: 13px;
+  }
+
+  .year-selector-row {
+    gap: 4px;
+    min-height: 0;
+  }
+
+  .year-selector-row button {
+    padding: 0.32rem 0.42rem;
+    font-size: 12px;
+  }
+
+  .year-input-wrap input {
+    width: 4.2rem;
+    font-size: 15px;
+    padding: 0.28rem 0.35rem;
+  }
+
+  .year-selector select {
+    max-width: 4.8rem;
+    padding: 0.28rem 0.3rem;
+  }
+
+  .header-actions {
+    width: 100%;
+  }
+
+  .header-actions button {
+    flex: 1 1 auto;
+    padding: 0.45rem 0.6rem;
+    font-size: 13px;
+  }
+
+  .toolbar {
+    margin: 10px 0;
+    gap: 8px;
+  }
+
+  .segmented {
+    width: 100%;
+  }
+
+  .segmented button {
+    flex: 1 1 0;
+    padding: 0.42rem 0.35rem;
+    font-size: 12px;
+  }
+
+  .toggle-row {
+    gap: 6px 10px;
+  }
+
+  .toggle {
+    font-size: 12px;
+  }
+
+  .month-title h2 {
+    font-size: 22px;
+  }
+
+  .month-ganzhi {
+    font-size: 13px;
+  }
+
+  .tkdc-badge {
+    font-size: 10px;
+    padding: 0 4px;
+  }
+
+  .month-jump {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+    margin-bottom: 10px;
+  }
+
+  .month-jump button {
+    padding: 0.38rem 0;
+    font-size: 12px;
+  }
+
+  .month-grid-screen {
+    padding: 8px 4px 6px;
+  }
+
+  .weekday-row {
+    font-size: 12px;
+    padding-bottom: 4px;
+  }
+
+  .day-cell {
+    min-height: 74px;
+    padding: 6px 1px 4px;
+    gap: 1px;
+  }
+
+  .day-cell.is-selected {
+    outline-width: 2px;
+    background: #fff6e4;
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  .solar { font-size: 16px; }
+
+  .caption, .lunar, .ganzhi, .lichun-shift, .tkdc-day {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .caption, .lunar, .ganzhi {
+    font-size: 10px;
+  }
+
+  .badge {
+    top: 2px;
+    right: 2px;
+    font-size: 10px;
+  }
+
+  .tkdc-day {
+    font-size: 8px;
+    letter-spacing: 0;
+    padding: 0 1px;
+    white-space: nowrap;
+  }
+
+  .day-cell.is-lichun .caption,
+  .day-cell.is-lichun .lichun-shift {
+    font-size: 8px;
+  }
+
+  .legend, .holiday-strip {
+    margin-top: 0;
+    font-size: 11px;
+    gap: 6px 8px;
+  }
+
+  .holiday-strip {
+    padding-top: 8px;
+  }
+
+  .detail-card {
+    padding: 12px 10px;
+  }
+
+  .detail-card h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  .detail-grid {
+    gap: 8px;
+  }
+
+  .year-overview {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .year-month {
+    padding: 10px 8px;
+  }
+
+  .year-month-title {
+    font-size: 15px;
+  }
+
+  .print-toolbar h2 {
+    font-size: 18px;
+  }
+
+  .print-help {
+    font-size: 12px;
+  }
+
+  .print-actions .segmented {
+    width: 100%;
+  }
+
+  .print-actions .segmented button {
+    flex: 1 1 0;
+    font-size: 12px;
+    padding: 0.42rem 0.35rem;
+  }
+
+  .print-stage {
+    padding: 12px 8px 28px;
+    gap: 16px;
+  }
+}
+
+@media (max-width: 390px) {
+  .month-jump {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .tkdc-day {
+    white-space: normal;
   }
 }
 

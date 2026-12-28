@@ -310,20 +310,22 @@ export default function App() {
                 todayIso={nowIso}
                 onSelect={selectCell}
               />
-              <div className="legend">
-                <span><b className="badge-rest">休</b> 法定节假日 / 休息日</span>
-                {prefs.region === 'cn' && hasOfficialCnSchedule(year) ? (
-                  <span><b className="badge-work">班</b> 调休工作日</span>
+              <div className="calendar-extras">
+                <div className="legend">
+                  <span><b className="badge-rest">休</b> 法定节假日 / 休息日</span>
+                  {prefs.region === 'cn' && hasOfficialCnSchedule(year) ? (
+                    <span><b className="badge-work">班</b> 调休工作日</span>
+                  ) : null}
+                  <span><i className="weekend-swatch" /> 周末</span>
+                  <span><i className="jieqi-swatch" /> 节气 / 节日</span>
+                  <span><i className="lichun-swatch" /> 立春换年</span>
+                  <span><i className="tkdc-swatch" /> 日柱天克地冲</span>
+                </div>
+                {prefs.region === 'cn' && !hasOfficialCnSchedule(year) ? (
+                  <p className="holiday-note">已公布国务院放假安排的年份（如 2027）会显示调休补班；其他年份只标注法定节日本身。</p>
                 ) : null}
-                <span><i className="weekend-swatch" /> 周末</span>
-                <span><i className="jieqi-swatch" /> 节气 / 节日</span>
-                <span><i className="lichun-swatch" /> 立春换年</span>
-                <span><i className="tkdc-swatch" /> 日柱天克地冲</span>
+                <HolidayStrip region={prefs.region} year={year} month={month} />
               </div>
-              {prefs.region === 'cn' && !hasOfficialCnSchedule(year) ? (
-                <p className="holiday-note">已公布国务院放假安排的年份（如 2027）会显示调休补班；其他年份只标注法定节日本身。</p>
-              ) : null}
-              <HolidayStrip region={prefs.region} year={year} month={month} />
             </section>
             <DetailCard cell={selected} region={prefs.region} />
           </div>
