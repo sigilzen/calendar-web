@@ -102,6 +102,12 @@ export function DetailCard({ cell, region }: DetailCardProps) {
           </dd>
         </div>
       </dl>
+      {cell.dayTianKeDiChong || cell.monthTianKeDiChong ? (
+        <div className="tkdc-callout">
+          {cell.dayTianKeDiChong ? <p>{cell.dayTianKeDiChong.detail}</p> : null}
+          {cell.monthTianKeDiChong ? <p>{cell.monthTianKeDiChong.detail}</p> : null}
+        </div>
+      ) : null}
       <p className="detail-note">{shiftNote}</p>
       <div className="yiji">
         <p>

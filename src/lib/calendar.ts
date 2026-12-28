@@ -6,6 +6,7 @@ import {
   type HolidayRecord,
   type HolidayRegion,
 } from './holidays'
+import { describeTianKeDiChong, type TianKeDiChong } from './ganzhiRelation'
 import { getLichunBaZi, type LichunBaZi } from './lichun'
 import { defaultYear } from './year'
 
@@ -84,6 +85,14 @@ export interface DayInfo {
   ji: string[]
   nayin: string
   chong: string
+  dayTianKeDiChong: TianKeDiChong | null
+  monthTianKeDiChong: TianKeDiChong | null
+}
+
+export interface SolarMonthSegment {
+  monthGanZhi: string
+  yearGanZhi: string
+  clash: TianKeDiChong | null
 }
 
 export interface DayCell extends DayInfo {
@@ -101,6 +110,7 @@ export interface MonthModel {
   title: string
   weeks: DayCell[][]
   isoWeeks: number[]
+  solarMonths: SolarMonthSegment[]
 }
 
 const JIEQI_NAMES = [
@@ -277,7 +287,46 @@ export function getDayInfo(year: number, month: number, day: number): DayInfo {
     ji: lunar.getDayJi().slice(0, 8),
     nayin: lunar.getDayNaYin(),
     chong: lunar.getDayChongDesc(),
+    dayTianKeDiChong: describeTianKeDiChong(lunar.getDayInGanZhiExact(), noon.yearGanZhi, '日'),
+    monthTianKeDiChong: describeTianKeDiChong(noon.monthGanZhi, noon.yearGanZhi, '月'),
   }
+}
+
+function pushSolarMonthSegment(
+  segments: SolarMonthSegment[],
+  monthGanZhi: string,
+  yearGanZhi: string,
+): void {
+  const last = segments[segments.length - 1]
+  if (last && last.monthGanZhi === monthGanZhi && last.yearGanZhi === yearGanZhi) return
+  segments.push({
+    monthGanZhi,
+    yearGanZhi,
+    clash: describeTianKeDiChong(monthGanZhi, yearGanZhi, '月'),
+  })
+}
+
+/** 公历月内按立春年柱、十二节令月柱切出的干支月段，按时间先后排列。 */
+export function collectSolarMonthSegments(year: number, month: number): SolarMonthSegment[] {
+  const segments: SolarMonthSegment[] = []
+  const total = daysInMonth(year, month)
+  for (let day = 1; day <= total; day += 1) {
+    const start = snapshot(year, month, day, 0, 0, 0)
+    const noon = snapshot(year, month, day, 12, 0, 0)
+    const end = snapshot(year, month, day, 23, 59, 59)
+    pushSolarMonthSegment(segments, start.monthGanZhi, start.yearGanZhi)
+    pushSolarMonthSegment(segments, noon.monthGanZhi, noon.yearGanZhi)
+    pushSolarMonthSegment(segments, end.monthGanZhi, end.yearGanZhi)
+  }
+  return segments
+}
+
+export function solarMonthLabel(segments: SolarMonthSegment[]): string {
+  return segments.map((segment) => `${segment.monthGanZhi}月`).join(' / ')
+}
+
+export function monthHasTianKeDiChong(segments: SolarMonthSegment[]): boolean {
+  return segments.some((segment) => segment.clash)
 }
 
 export function daysInMonth(year: number, month: number): number {
@@ -336,6 +385,7 @@ export function buildMonthModel(
     title: `${year}年${month}月`,
     weeks,
     isoWeeks,
+    solarMonths: collectSolarMonthSegments(year, month),
   }
 }
 
@@ -402,4 +452,4 @@ export function initialYear(now = new Date()): number {
   return defaultYear(now)
 }
 
-export type { LichunBaZi }
+export type { LichunBaZi, TianKeDiChong }

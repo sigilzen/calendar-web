@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { DetailCard } from './components/DetailCard'
 import { HolidayStrip } from './components/HolidayStrip'
 import { LichunBanner } from './components/LichunBanner'
+import { MonthGanzhiLabel } from './components/MonthGanzhiLabel'
 import { MonthGrid } from './components/MonthGrid'
 import { PrintStudio } from './components/PrintStudio'
 import { YearOverview } from './components/YearOverview'
@@ -266,9 +267,12 @@ export default function App() {
               上一月
             </button>
             <div className="month-title">
-              <h2>
-                {year}年{month}月
-              </h2>
+              <div className="month-title-row">
+                <h2>
+                  {year}年{month}月
+                </h2>
+                <MonthGanzhiLabel segments={model.solarMonths} />
+              </div>
               <p>
                 {prefs.weekStartsOn === 1 ? '周一起始' : '周日起始'} · 点击日期查看日课
               </p>
@@ -314,6 +318,7 @@ export default function App() {
                 <span><i className="weekend-swatch" /> 周末</span>
                 <span><i className="jieqi-swatch" /> 节气 / 节日</span>
                 <span><i className="lichun-swatch" /> 立春换年</span>
+                <span><i className="tkdc-swatch" /> 日柱天克地冲</span>
               </div>
               {prefs.region === 'cn' && !hasOfficialCnSchedule(year) ? (
                 <p className="holiday-note">已公布国务院放假安排的年份（如 2027）会显示调休补班；其他年份只标注法定节日本身。</p>

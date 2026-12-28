@@ -64,6 +64,7 @@ export function MonthGrid({
                     selected ? 'is-selected' : '',
                     today ? 'is-today' : '',
                     lichun ? 'is-lichun' : '',
+                    cell.dayTianKeDiChong ? 'is-tkdc' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -89,6 +90,14 @@ export function MonthGrid({
                   ) : null}
                   {variant !== 'mini' && prefs.showGanzhi ? (
                     <span className="ganzhi">{cell.dayGanZhi}</span>
+                  ) : null}
+                  {variant !== 'mini' && cell.dayTianKeDiChong ? (
+                    <span
+                      className={`tkdc-day ${variant === 'print' ? 'is-print' : ''}`}
+                      title={cell.dayTianKeDiChong.tooltip}
+                    >
+                      天克地冲
+                    </span>
                   ) : null}
                   {variant === 'mini' && (cell.kind === 'rest' || cell.holiday || lichun) ? (
                     <span className="mini-dot" />
