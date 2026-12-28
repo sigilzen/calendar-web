@@ -25,7 +25,6 @@ export function YearSelector({ year, onYear, onToday, onFeaturedYear }: YearSele
 
   return (
     <div className="year-selector" aria-label="年份选择器">
-      <p className="year-selector-label">年份选择器</p>
       <div className="year-selector-row">
         <button
           type="button"
@@ -33,7 +32,7 @@ export function YearSelector({ year, onYear, onToday, onFeaturedYear }: YearSele
           disabled={year <= MIN_YEAR}
           onClick={() => onYear(year - 1)}
         >
-          ‹
+          上一年
         </button>
         <label className="year-input-wrap">
           <span className="sr-only">选择年份</span>
@@ -71,10 +70,8 @@ export function YearSelector({ year, onYear, onToday, onFeaturedYear }: YearSele
           disabled={year >= MAX_YEAR}
           onClick={() => onYear(year + 1)}
         >
-          ›
+          下一年
         </button>
-      </div>
-      <div className="year-selector-jumps">
         <button type="button" className="ghost" onClick={onToday}>
           回到今日
         </button>

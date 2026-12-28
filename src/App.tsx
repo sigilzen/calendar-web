@@ -160,38 +160,45 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <LichunBanner info={lichun} />
-
       <header className="plaque-header">
-        <div className="brand-block">
-          <p className="eyebrow">电子日历牌</p>
-          <h1>{year}</h1>
-          <p className="brand-sub">公历 · 农历 · 干支历</p>
-          <p className="lichun-year-line">{lichun.headerLabel}</p>
+        <div className="plaque-topbar">
+          <div className="plaque-identity">
+            <div className="brand-block">
+              <h1>
+                <span className="brand-year">{year}</span>
+                <span className="brand-title">电子日历牌</span>
+              </h1>
+              <p className="brand-sub">公历 · 农历 · 干支历</p>
+              <p className="lichun-year-line">{lichun.headerLabel}</p>
+            </div>
+            <YearSelector
+              year={year}
+              onYear={(next) => applyYear(next)}
+              onToday={goToday}
+              onFeaturedYear={goFeaturedYear}
+            />
+          </div>
+          <LichunBanner info={lichun} />
         </div>
-        <div className="header-meta">
-          <YearSelector
-            year={year}
-            onYear={(next) => applyYear(next)}
-            onToday={goToday}
-            onFeaturedYear={goFeaturedYear}
-          />
-          <p className="ganzhi-line">
-            {headerDay.yearGanZhi}年 · {headerDay.monthGanZhi}月 · {headerDay.dayGanZhi}日
-          </p>
-          <p className="lunar-line">
-            {headerDay.lunarFull} · 生肖{headerDay.shengxiao}
-            {headerDay.jieqi ? ` · ${headerDay.jieqi}` : ''}
-          </p>
-          <p className="source-line">{sourceLine || regionMeta.source}</p>
-        </div>
-        <div className="header-actions">
-          <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
-            导出 / 打印台历
-          </button>
-          <button type="button" onClick={() => setView(view === 'month' ? 'year' : 'month')}>
-            {view === 'month' ? '全年概览' : '返回月视图'}
-          </button>
+        <div className="header-subrow">
+          <div className="header-meta">
+            <p className="ganzhi-line">
+              {headerDay.yearGanZhi}年 · {headerDay.monthGanZhi}月 · {headerDay.dayGanZhi}日
+            </p>
+            <p className="lunar-line">
+              {headerDay.lunarFull} · 生肖{headerDay.shengxiao}
+              {headerDay.jieqi ? ` · ${headerDay.jieqi}` : ''}
+            </p>
+            <p className="source-line">{sourceLine || regionMeta.source}</p>
+          </div>
+          <div className="header-actions">
+            <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
+              导出 / 打印台历
+            </button>
+            <button type="button" onClick={() => setView(view === 'month' ? 'year' : 'month')}>
+              {view === 'month' ? '全年概览' : '返回月视图'}
+            </button>
+          </div>
         </div>
       </header>
 
