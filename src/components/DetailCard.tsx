@@ -15,17 +15,27 @@ function statusText(cell: DayCell): string {
 
 export function DetailCard({ cell, region }: DetailCardProps) {
   const regionLabel = REGIONS.find((item) => item.id === region)?.label ?? ''
-  const shiftNote = cell.pillarShift
-    ? `当日交节：子夜 ${cell.pillarsAtStart.yearGanZhi}年 ${cell.pillarsAtStart.monthGanZhi}月，日终 ${cell.pillarsAtEnd.yearGanZhi}年 ${cell.pillarsAtEnd.monthGanZhi}月。牌面年柱月柱取正午时刻，立春换年、十二节令换月。`
-    : '年柱以立春精确交节为界，月柱以十二节令精确交节为界。'
+  const handover = cell.lichunHandover
+  const shiftNote = handover
+    ? `立春交节：${handover.stamp}（北京时间）。立春前：${handover.beforeYear}年 ${handover.beforeMonth}月 / 立春后：${handover.afterYear}年 ${handover.afterMonth}月。年柱以立春精确交节为界，不以公历元旦或正月初一换年。牌面年柱月柱取正午时刻。`
+    : cell.pillarShift
+      ? `当日交节：子夜 ${cell.pillarsAtStart.yearGanZhi}年 ${cell.pillarsAtStart.monthGanZhi}月，日终 ${cell.pillarsAtEnd.yearGanZhi}年 ${cell.pillarsAtEnd.monthGanZhi}月。牌面年柱月柱取正午时刻，立春换年、十二节令换月。`
+      : '年柱以立春精确交节为界，月柱以十二节令精确交节为界。不以公历 1 月 1 日或农历正月初一换年。'
 
   return (
-    <aside className="detail-card">
+    <aside className={`detail-card ${handover ? 'is-lichun' : ''}`}>
       <p className="detail-kicker">日课详览</p>
       <h2>
         {cell.year}年{cell.month}月{cell.day}日
         <span>星期{cell.weekdayLabel}</span>
       </h2>
+      {handover ? (
+        <p className="lichun-detail-banner">
+          立春交节 {handover.timeHms}（北京时间）
+          <br />
+          立春前：{handover.beforeYear}年 / 立春后：{handover.afterYear}年
+        </p>
+      ) : null}
       <dl className="detail-grid">
         <div>
           <dt>公历</dt>
@@ -40,7 +50,15 @@ export function DetailCard({ cell, region }: DetailCardProps) {
         <div>
           <dt>干支</dt>
           <dd>
-            {cell.yearGanZhi}年 · {cell.monthGanZhi}月 · {cell.dayGanZhi}日
+            {handover
+              ? `正午 ${cell.yearGanZhi}年 · ${cell.monthGanZhi}月 · ${cell.dayGanZhi}日`
+              : `${cell.yearGanZhi}年 · ${cell.monthGanZhi}月 · ${cell.dayGanZhi}日`}
+          </dd>
+        </div>
+        <div>
+          <dt>立春换年</dt>
+          <dd>
+            子夜 {cell.pillarsAtStart.yearGanZhi}年 · 日终 {cell.pillarsAtEnd.yearGanZhi}年
           </dd>
         </div>
         <div>
@@ -51,7 +69,7 @@ export function DetailCard({ cell, region }: DetailCardProps) {
           <dt>节气</dt>
           <dd>
             {cell.jieqi
-              ? `${cell.jieqi}${cell.jieqiMoment ? ` · ${cell.jieqiMoment.time}` : ''}`
+              ? `${cell.jieqi}${cell.jieqiMoment ? ` · ${cell.jieqiMoment.stamp.slice(11)}` : ''}`
               : '当日无交节'}
           </dd>
         </div>

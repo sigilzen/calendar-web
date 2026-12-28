@@ -6,8 +6,8 @@ import {
   type HolidayRecord,
   type HolidayRegion,
 } from './holidays'
-
-export const YEAR = 2027
+import { getLichunBaZi, type LichunBaZi } from './lichun'
+import { defaultYear } from './year'
 
 export const WEEKDAY_LABELS_MON = ['一', '二', '三', '四', '五', '六', '日'] as const
 export const WEEKDAY_LABELS_SUN = ['日', '一', '二', '三', '四', '五', '六'] as const
@@ -43,6 +43,16 @@ export interface JieQiMoment {
   stamp: string
 }
 
+export interface LichunHandover {
+  stamp: string
+  time: string
+  timeHms: string
+  beforeYear: string
+  afterYear: string
+  beforeMonth: string
+  afterMonth: string
+}
+
 export interface DayInfo {
   iso: string
   year: number
@@ -64,6 +74,7 @@ export interface DayInfo {
   pillarShift: boolean
   jieqi: string
   jieqiMoment: JieQiMoment | null
+  lichunHandover: LichunHandover | null
   festivals: string[]
   traditionalFestival: string
   dayOfYear: number
@@ -119,7 +130,7 @@ const JIEQI_NAMES = [
   '冬至',
 ] as const
 
-let jieqiCache: Map<string, JieQiMoment> | null = null
+const jieqiYearCache = new Map<number, Map<string, JieQiMoment>>()
 
 export function lunarMonthLabel(monthInChinese: string): string {
   if (monthInChinese.startsWith('闰')) {
@@ -133,18 +144,19 @@ function snapshot(year: number, month: number, day: number, hour: number, minute
   return {
     yearGanZhi: lunar.getYearInGanZhiExact(),
     monthGanZhi: lunar.getMonthInGanZhiExact(),
-    dayGanZhi: lunar.getDayInGanZhi(),
+    dayGanZhi: lunar.getDayInGanZhiExact(),
     shengxiao: lunar.getYearShengXiaoExact(),
   }
 }
 
-function collectJieQi(): Map<string, JieQiMoment> {
-  if (jieqiCache) return jieqiCache
+function collectJieQiForYear(year: number): Map<string, JieQiMoment> {
+  const cached = jieqiYearCache.get(year)
+  if (cached) return cached
   const map = new Map<string, JieQiMoment>()
   const anchors = [
-    Solar.fromYmd(2026, 12, 15),
-    Solar.fromYmd(2027, 6, 15),
-    Solar.fromYmd(2028, 1, 10),
+    Solar.fromYmd(year - 1, 12, 15),
+    Solar.fromYmd(year, 6, 15),
+    Solar.fromYmd(year + 1, 1, 10),
   ]
   for (const anchor of anchors) {
     const table = anchor.getLunar().getJieQiTable()
@@ -162,8 +174,18 @@ function collectJieQi(): Map<string, JieQiMoment> {
       })
     }
   }
-  jieqiCache = map
+  jieqiYearCache.set(year, map)
   return map
+}
+
+function jieqiMomentFor(year: number, month: number, day: number): JieQiMoment | null {
+  const iso = isoDate(year, month, day)
+  return (
+    collectJieQiForYear(year).get(iso) ??
+    collectJieQiForYear(year - 1).get(iso) ??
+    collectJieQiForYear(year + 1).get(iso) ??
+    null
+  )
 }
 
 export function isoWeekInfo(year: number, month: number, day: number): { week: number; year: number } {
@@ -186,9 +208,24 @@ export function weekdayLabel(weekday: number): string {
   return ['日', '一', '二', '三', '四', '五', '六'][weekday] ?? ''
 }
 
+function lichunHandoverFor(year: number, iso: string): LichunHandover | null {
+  const lichun = getLichunBaZi(year)
+  if (lichun.iso !== iso) return null
+  return {
+    stamp: lichun.stamp,
+    time: lichun.timeHm,
+    timeHms: lichun.timeHms,
+    beforeYear: lichun.beforeYearPillar,
+    afterYear: lichun.yearPillar,
+    beforeMonth: lichun.beforeMonthPillar,
+    afterMonth: lichun.monthPillar,
+  }
+}
+
 export function getDayInfo(year: number, month: number, day: number): DayInfo {
   const solar = Solar.fromYmd(year, month, day)
   const lunar = solar.getLunar()
+  const noonLunar = Solar.fromYmdHms(year, month, day, 12, 0, 0).getLunar()
   const noon = snapshot(year, month, day, 12, 0, 0)
   const start = snapshot(year, month, day, 0, 0, 0)
   const end = snapshot(year, month, day, 23, 59, 59)
@@ -201,12 +238,12 @@ export function getDayInfo(year: number, month: number, day: number): DayInfo {
   const uniqueFestivals = [...new Set(festivals)]
   const traditionalFestival =
     uniqueFestivals.find((name) => TRADITIONAL_FESTIVALS.has(name)) ?? uniqueFestivals[0] ?? ''
-  const jieqiMap = collectJieQi()
   const iso = isoDate(year, month, day)
-  const jieqiMoment = jieqiMap.get(iso) ?? null
+  const jieqiMoment = jieqiMomentFor(year, month, day)
   const jieqi = lunar.getJieQi() || jieqiMoment?.name || ''
   const isoWeek = isoWeekInfo(year, month, day)
   const lunarLabel = lunarDay === '初一' ? `${lunarMonth}${lunarDay}` : lunarDay
+  const lichunHandover = jieqi === '立春' || jieqiMoment?.name === '立春' ? lichunHandoverFor(year, iso) : null
 
   return {
     iso,
@@ -219,10 +256,10 @@ export function getDayInfo(year: number, month: number, day: number): DayInfo {
     lunarDay,
     lunarLabel,
     lunarFull: `${lunar.getYearInChinese()}年${lunarMonth}${lunarDay}`,
-    lunarYearLabel: `${lunar.getYearInGanZhi()}年`,
+    lunarYearLabel: `${noonLunar.getYearInGanZhiExact()}年`,
     yearGanZhi: noon.yearGanZhi,
     monthGanZhi: noon.monthGanZhi,
-    dayGanZhi: lunar.getDayInGanZhi(),
+    dayGanZhi: lunar.getDayInGanZhiExact(),
     shengxiao: noon.shengxiao,
     pillarsAtStart: start,
     pillarsAtEnd: end,
@@ -230,6 +267,7 @@ export function getDayInfo(year: number, month: number, day: number): DayInfo {
       start.yearGanZhi !== end.yearGanZhi || start.monthGanZhi !== end.monthGanZhi,
     jieqi,
     jieqiMoment,
+    lichunHandover,
     festivals: uniqueFestivals,
     traditionalFestival,
     dayOfYear: dayOfYear(year, month, day),
@@ -272,15 +310,15 @@ export function buildMonthModel(
 
   for (let i = 0; i < lead; i += 1) {
     const prev = addDays(year, month, 1, i - lead)
-    cells.push(toCell(prev.year, prev.month, prev.day, region, false))
+    cells.push(toCell(prev.year, prev.month, prev.day, region, false, year))
   }
   for (let day = 1; day <= total; day += 1) {
-    cells.push(toCell(year, month, day, region, true))
+    cells.push(toCell(year, month, day, region, true, year))
   }
   while (cells.length % 7 !== 0) {
     const last = cells[cells.length - 1]
     const next = addDays(last.year, last.month, last.day, 1)
-    cells.push(toCell(next.year, next.month, next.day, region, false))
+    cells.push(toCell(next.year, next.month, next.day, region, false, year))
   }
 
   const weeks: DayCell[][] = []
@@ -307,6 +345,7 @@ function toCell(
   day: number,
   region: HolidayRegion,
   inMonth: boolean,
+  modelYear: number,
 ): DayCell {
   const info = getDayInfo(year, month, day)
   const classified = classifyDay(region, year, month, day)
@@ -319,7 +358,7 @@ function toCell(
   return {
     ...info,
     inMonth,
-    inYear: year === YEAR,
+    inYear: year === modelYear,
     kind: classified.kind,
     holiday: classified.holiday,
     badge,
@@ -327,20 +366,20 @@ function toCell(
   }
 }
 
-export function defaultMonth(now = new Date()): number {
-  if (now.getFullYear() === YEAR) return now.getMonth() + 1
+export function defaultMonth(year: number, now = new Date()): number {
+  if (now.getFullYear() === year) return now.getMonth() + 1
   return 1
 }
 
-export function defaultSelectedIso(now = new Date()): string {
-  if (now.getFullYear() === YEAR) {
-    return isoDate(YEAR, now.getMonth() + 1, now.getDate())
+export function defaultSelectedIso(year: number, now = new Date()): string {
+  if (now.getFullYear() === year) {
+    return isoDate(year, now.getMonth() + 1, now.getDate())
   }
-  return `${YEAR}-01-01`
+  return isoDate(year, 1, 1)
 }
 
-export function homeMonthLabel(now = new Date()): string {
-  return now.getFullYear() === YEAR ? '回到本月' : '2027年1月'
+export function homeMonthLabel(year: number, now = new Date()): string {
+  return now.getFullYear() === year ? '回到本月' : `${year}年1月`
 }
 
 export function parseIso(iso: string): { year: number; month: number; day: number } {
@@ -349,9 +388,18 @@ export function parseIso(iso: string): { year: number; month: number; day: numbe
 }
 
 export function cellCaption(cell: DayCell): string {
+  if (cell.lichunHandover) {
+    return `立春 ${cell.lichunHandover.time}`
+  }
   if (cell.holiday?.kind === 'makeup') return cell.holiday.name
+  if (cell.holiday?.name) return cell.holiday.name
   if (cell.jieqi) return cell.jieqi
   if (cell.traditionalFestival) return cell.traditionalFestival
-  if (cell.holiday?.name) return cell.holiday.name
   return ''
 }
+
+export function initialYear(now = new Date()): number {
+  return defaultYear(now)
+}
+
+export type { LichunBaZi }

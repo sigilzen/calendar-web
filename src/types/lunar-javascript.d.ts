@@ -14,13 +14,18 @@ declare module 'lunar-javascript' {
     getYear(): number
     getMonth(): number
     getDay(): number
+    getHour(): number
+    getMinute(): number
+    getSecond(): number
     getFestivals(): string[]
     getOtherFestivals(): string[]
+    next(days: number): Solar
     toYmd(): string
     toYmdHms(): string
   }
 
   export class Lunar {
+    static fromYmd(year: number, month: number, day: number): Lunar
     getMonthInChinese(): string
     getDayInChinese(): string
     getYearInChinese(): string
@@ -31,6 +36,8 @@ declare module 'lunar-javascript' {
     getMonthInGanZhiExact(): string
     getDayInGanZhi(): string
     getDayInGanZhiExact(): string
+    getDayInGanZhiExact2(): string
+    getTimeInGanZhi(): string
     getYearShengXiao(): string
     getYearShengXiaoExact(): string
     getJieQi(): string
@@ -43,6 +50,17 @@ declare module 'lunar-javascript' {
     getDayChongDesc(): string
     getPengZuGan(): string
     getPengZuZhi(): string
+    getEightChar(): EightChar
+    getSolar(): Solar
     toString(): string
+  }
+
+  export class EightChar {
+    getYear(): string
+    getMonth(): string
+    getDay(): string
+    getTime(): string
+    setSect(sect: number): void
+    getSect(): number
   }
 }

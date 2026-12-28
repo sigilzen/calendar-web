@@ -1,7 +1,6 @@
 import {
   WEEKDAY_LABELS_MON,
   WEEKDAY_LABELS_SUN,
-  YEAR,
   buildMonthModel,
   cellCaption,
   type DayCell,
@@ -11,8 +10,10 @@ import {
   REGIONS,
   formatHolidayDate,
   monthHolidaySummary,
+  regionSource,
   type HolidayRegion,
 } from './holidays'
+import { getLichunBaZi } from './lichun'
 import type { DisplayPrefs } from './prefs'
 
 export type PrintOrientation = 'landscape' | 'portrait'
@@ -42,6 +43,7 @@ function renderCell(cell: DayCell, prefs: DisplayPrefs): string {
     cell.kind === 'rest' || cell.kind === 'weekend' ? 'is-rest' : '',
     cell.kind === 'work' ? 'is-work' : '',
     cell.holiday ? 'is-holiday' : '',
+    cell.lichunHandover ? 'is-lichun' : '',
   ]
     .filter(Boolean)
     .join(' ')
@@ -52,6 +54,7 @@ function renderCell(cell: DayCell, prefs: DisplayPrefs): string {
     ${cell.badge ? `<span class="badge ${cell.kind === 'work' ? 'badge-work' : 'badge-rest'}">${cell.badge}</span>` : ''}
     <span class="solar">${cell.day}</span>
     ${caption ? `<span class="caption">${escapeHtml(caption)}</span>` : ''}
+    ${cell.lichunHandover ? `<span class="lichun-shift">${escapeHtml(cell.lichunHandover.beforeYear)}→${escapeHtml(cell.lichunHandover.afterYear)}</span>` : ''}
     ${prefs.showLunar && caption !== cell.lunarLabel ? `<span class="lunar">${escapeHtml(cell.lunarLabel)}</span>` : ''}
     ${prefs.showGanzhi ? `<span class="ganzhi">${escapeHtml(cell.dayGanZhi)}</span>` : ''}
   </div>`
@@ -90,7 +93,7 @@ function renderMonth(model: MonthModel, prefs: DisplayPrefs, region: HolidayRegi
   return `<section class="month">
     <header class="month-head">
       <h2>${model.month}月</h2>
-      <p>${YEAR} · ${escapeHtml(model.weeks[0]?.find((c) => c.inMonth)?.yearGanZhi ?? '')}年</p>
+      <p>${model.year} · ${escapeHtml(model.weeks[0]?.find((c) => c.inMonth)?.yearGanZhi ?? '')}年</p>
     </header>
     <div class="weekdays ${prefs.showIsoWeek ? 'has-iso' : ''}">${head}</div>
     <div class="grid ${prefs.showIsoWeek ? 'has-iso' : ''}">${rows}</div>
@@ -103,8 +106,8 @@ function renderSheet(
   rightMonth: number,
   options: ExportOptions,
 ): string {
-  const left = buildMonthModel(YEAR, leftMonth, options.region, options.weekStartsOn)
-  const right = buildMonthModel(YEAR, rightMonth, options.region, options.weekStartsOn)
+  const left = buildMonthModel(options.year, leftMonth, options.region, options.weekStartsOn)
+  const right = buildMonthModel(options.year, rightMonth, options.region, options.weekStartsOn)
   const invert = options.orientation === 'portrait' && options.invertTop
   const fold = options.showFold
     ? `<div class="fold ${options.orientation === 'portrait' ? 'fold-h' : 'fold-v'}"><span>对折线 / Fold</span></div>`
@@ -119,6 +122,8 @@ function renderSheet(
 
 export function buildStandaloneHtml(options: ExportOptions): string {
   const region = REGIONS.find((item) => item.id === options.region) ?? REGIONS[0]
+  const lichun = getLichunBaZi(options.year)
+  const source = regionSource(options.region, options.year)
   const sheets = [
     [1, 2],
     [3, 4],
@@ -138,7 +143,7 @@ export function buildStandaloneHtml(options: ExportOptions): string {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2027 电子日历牌 · A4 对折台历</title>
+  <title>${options.year} 电子日历牌 · A4 对折台历</title>
   <style>
     :root {
       --paper: #f6f1e6;
@@ -182,6 +187,11 @@ export function buildStandaloneHtml(options: ExportOptions): string {
     .caption { color: var(--vermilion); }
     .lunar { color: var(--muted); }
     .ganzhi { color: var(--indigo); }
+    .lichun-shift { display: block; font-size: 7px; color: var(--indigo); font-family: "Noto Sans SC", sans-serif; }
+    .cell.is-lichun { outline: 1px solid var(--vermilion); }
+    .lichun-banner { margin: 0 18px 8px; padding: 10px 14px; border: 1px solid var(--line); background: var(--paper); font-family: "Noto Sans SC", sans-serif; }
+    .lichun-banner strong { font-family: "Noto Serif SC", serif; letter-spacing: 0.08em; }
+    .lichun-banner p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
     .badge { position: absolute; top: 0.4mm; right: 0.4mm; font-size: 8px; font-family: "Noto Sans SC", sans-serif; }
     .badge-rest { color: var(--vermilion); }
     .badge-work { color: var(--work); }
@@ -202,10 +212,15 @@ export function buildStandaloneHtml(options: ExportOptions): string {
 <body class="${options.inkSaver ? 'ink' : ''}">
   <div class="toolbar">
     <div>
-      <strong>2027 电子日历牌</strong>
+      <strong>${options.year} 电子日历牌</strong>
       <span> · ${escapeHtml(region.label)} · A4 ${options.orientation === 'landscape' ? '横向左右双月' : '纵向双月'}</span>
     </div>
     <button type="button" onclick="window.print()">打印 / 另存为 PDF</button>
+  </div>
+  <div class="lichun-banner">
+    <strong>立春八字 ${escapeHtml(lichun.yearPillar)} · ${escapeHtml(lichun.monthPillar)} · ${escapeHtml(lichun.dayPillar)} · ${escapeHtml(lichun.hourPillar)}</strong>
+    <p>${escapeHtml(lichun.timestampLabel)} · ${escapeHtml(lichun.headerLabel)}</p>
+    <p>${escapeHtml(source)}</p>
   </div>
   <div class="stage">
     ${sheets}
@@ -220,7 +235,7 @@ export function downloadStandaloneHtml(options: ExportOptions): void {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = '2027-calendar-a4.html'
+  link.download = `${options.year}-calendar-a4.html`
   document.body.appendChild(link)
   link.click()
   link.remove()

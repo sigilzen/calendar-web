@@ -1,6 +1,8 @@
 import type { HolidayRegion } from './holidays'
+import { clampYear, defaultYear, isYearInRange } from './year'
 
 export interface DisplayPrefs {
+  year: number
   region: HolidayRegion
   showGregorian: boolean
   showLunar: boolean
@@ -11,6 +13,7 @@ export interface DisplayPrefs {
 }
 
 export const DEFAULT_PREFS: DisplayPrefs = {
+  year: defaultYear(),
   region: 'cn',
   showGregorian: true,
   showLunar: true,
@@ -20,21 +23,23 @@ export const DEFAULT_PREFS: DisplayPrefs = {
   showFold: true,
 }
 
-const KEY = 'calendar-2027-prefs'
+const KEY = 'calendar-web-prefs'
+const LEGACY_KEY = 'calendar-2027-prefs'
 
 export function loadPrefs(): DisplayPrefs {
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return DEFAULT_PREFS
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY)
+    if (!raw) return { ...DEFAULT_PREFS, year: defaultYear() }
     const parsed = JSON.parse(raw) as Partial<DisplayPrefs>
     return {
       ...DEFAULT_PREFS,
       ...parsed,
+      year: isYearInRange(Number(parsed.year)) ? clampYear(Number(parsed.year)) : defaultYear(),
       region: parsed.region === 'eu' || parsed.region === 'us' ? parsed.region : 'cn',
       weekStartsOn: parsed.weekStartsOn === 0 ? 0 : 1,
     }
   } catch {
-    return DEFAULT_PREFS
+    return { ...DEFAULT_PREFS, year: defaultYear() }
   }
 }
 

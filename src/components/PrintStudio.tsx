@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { YEAR, buildMonthModel } from '../lib/calendar'
+import { buildMonthModel } from '../lib/calendar'
 import { downloadStandaloneHtml, type PrintOrientation } from '../lib/exportHtml'
+import { getLichunBaZi } from '../lib/lichun'
 import type { DisplayPrefs } from '../lib/prefs'
 import { HolidayStrip } from './HolidayStrip'
 import { MonthGrid } from './MonthGrid'
 
 interface PrintStudioProps {
+  year: number
   prefs: DisplayPrefs
   selectedIso: string
   todayIso: string
@@ -23,6 +25,7 @@ const SHEETS: Array<[number, number]> = [
 ]
 
 export function PrintStudio({
+  year,
   prefs,
   selectedIso,
   todayIso,
@@ -34,6 +37,7 @@ export function PrintStudio({
   const [inkSaver, setInkSaver] = useState(false)
   const [scale, setScale] = useState(1)
   const stageRef = useRef<HTMLDivElement>(null)
+  const lichun = useMemo(() => getLichunBaZi(year), [year])
 
   useEffect(() => {
     document.body.classList.add('print-desk')
@@ -63,19 +67,20 @@ export function PrintStudio({
 
   const models = useMemo(() => {
     return SHEETS.map(([left, right]) => [
-      buildMonthModel(YEAR, left, prefs.region, prefs.weekStartsOn),
-      buildMonthModel(YEAR, right, prefs.region, prefs.weekStartsOn),
+      buildMonthModel(year, left, prefs.region, prefs.weekStartsOn),
+      buildMonthModel(year, right, prefs.region, prefs.weekStartsOn),
     ] as const)
-  }, [prefs.region, prefs.weekStartsOn])
+  }, [year, prefs.region, prefs.weekStartsOn])
 
   return (
     <div className={`print-studio ${inkSaver ? 'ink-saver' : ''}`}>
       <div className="print-toolbar no-print">
         <div>
           <p className="eyebrow">A4 对折台历</p>
-          <h2>导出 / 打印台历</h2>
+          <h2>{year} 电子日历牌 · 导出 / 打印台历</h2>
           <p className="print-help">
             每页恰好两个月份，共 6 张 A4。打印时请选择 A4、边距无、并开启背景图形。
+            {lichun.headerLabel} · {lichun.yearPillar} {lichun.monthPillar} {lichun.dayPillar} {lichun.hourPillar}
           </p>
         </div>
         <div className="print-actions">
@@ -129,6 +134,7 @@ export function PrintStudio({
             onClick={() =>
               downloadStandaloneHtml({
                 ...prefs,
+                year,
                 orientation,
                 invertTop,
                 inkSaver,
@@ -146,7 +152,7 @@ export function PrintStudio({
       <div className="print-stage" ref={stageRef}>
         {models.map(([left, right], index) => (
           <div
-            key={`${left.month}-${right.month}`}
+            key={`${year}-${left.month}-${right.month}`}
             className="sheet-frame"
             style={{
               width: `${(orientation === 'landscape' ? 297 : 210) * scale}mm`,
@@ -175,7 +181,7 @@ export function PrintStudio({
               >
                 <header className="print-month-head">
                   <h3>
-                    {YEAR}年{model.month}月
+                    {year}年{model.month}月
                   </h3>
                   <p>第 {index + 1} 张 · {halfIndex === 0 ? '左/上' : '右/下'}页</p>
                 </header>
@@ -188,7 +194,7 @@ export function PrintStudio({
                 />
                 <HolidayStrip
                   region={prefs.region}
-                  year={YEAR}
+                  year={year}
                   month={model.month}
                   compact
                 />
