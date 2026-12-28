@@ -60,6 +60,7 @@ declare module 'lunar-javascript' {
     getMonth(): string
     getDay(): string
     getTime(): string
+    getYearNaYin(): string
     setSect(sect: number): void
     getSect(): number
   }

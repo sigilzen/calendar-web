@@ -1,0 +1,378 @@
+.app-tab-nav {
+  margin: 12px 0 10px;
+  min-width: 0;
+}
+
+.app-tab-scroll {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app-tab-scroll button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 0.45rem 0.7rem;
+}
+
+.app-tab-scroll .is-on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #f7f1e6;
+}
+
+.hzh-disclaimer-banner,
+.hzh-disclaimer-footer,
+.hzh-header-note,
+.hzh-note,
+.hzh-lead,
+.save-status {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hzh-disclaimer-banner {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px dashed var(--line);
+  background: #fffaf1;
+}
+
+.hzh-disclaimer-footer {
+  margin: 18px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.hzh-panel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hzh-panel-head h2,
+.hzh-card h3 {
+  margin: 0 0 8px;
+  font-family: var(--serif);
+}
+
+.hzh-panel-head h2 { font-size: 26px; }
+
+.hzh-card {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  padding: 14px;
+  min-width: 0;
+}
+
+.hzh-grid-2,
+.season-grid,
+.unverified-grid,
+.split-grid,
+.month-stage-grid {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hzh-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.season-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.unverified-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.split-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.month-stage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.hzh-dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.hzh-dl div {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.hzh-dl dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.hzh-dl dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+.source-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--indigo);
+  background: #fff;
+  white-space: nowrap;
+}
+
+.source-author { border-color: #b42318; color: #b42318; }
+.source-program { border-color: #3d5270; color: #3d5270; }
+.source-unverified { border-color: #9a3412; color: #9a3412; }
+
+.relation-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 8px 0 12px;
+}
+
+.relation-node {
+  min-width: 72px;
+  text-align: center;
+  border: 1px solid var(--ink);
+  padding: 8px;
+  background: #fffaf1;
+}
+
+.relation-node b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 28px;
+}
+
+.relation-arrow {
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+.hzh-relation-name {
+  font-family: var(--serif);
+  font-size: 18px;
+}
+
+.fire-check-list,
+.hzh-plain-list {
+  margin: 8px 0;
+  padding-left: 18px;
+}
+
+.fire-check-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.fire-check-list li {
+  display: grid;
+  grid-template-columns: 2em 1fr;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.fire-check-list em {
+  grid-column: 2;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 13px;
+}
+
+.fire-check-list .is-hit b { color: var(--vermilion); }
+
+.neighbor-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 6px;
+}
+
+.neighbor-strip button,
+.record-jump button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+  padding: 8px;
+}
+
+.neighbor-strip .is-on,
+.record-jump .is-on {
+  background: var(--ink);
+  color: #f7f1e6;
+}
+
+.neighbor-strip small { color: inherit; opacity: 0.8; }
+
+.hzh-alert {
+  padding: 10px 12px;
+  border: 1px solid var(--vermilion);
+  background: #fff4ea;
+}
+
+.pillar-row,
+.tag-row,
+.degree-ring,
+.record-actions,
+.record-jump,
+.inline-fields,
+.turning-head,
+.turning-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pillar-mini {
+  min-width: 72px;
+  border: 1px solid var(--line);
+  padding: 8px;
+  text-align: center;
+  background: #fffaf1;
+}
+
+.pillar-mini b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+.wuxing-bar-row {
+  display: grid;
+  grid-template-columns: 1.5em 1fr 2em;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+
+.wuxing-bar-row i {
+  display: block;
+  height: 10px;
+  background: var(--indigo);
+}
+
+.hzh-tag {
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  background: #fff;
+  font-size: 13px;
+}
+
+.hzh-tag.is-strong {
+  border-color: var(--ink);
+}
+
+.table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.hzh-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.hzh-table th,
+.hzh-table td {
+  border-top: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.hzh-table .is-major { background: #fff4ea; }
+.hzh-table .is-risk { background: #f8ece4; }
+
+.record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.record-grid label,
+.record-block,
+.inline-fields label,
+.month-stage-grid label,
+.import-mode {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.record-block { margin-top: 10px; }
+
+.record-grid input,
+.record-grid select,
+.record-block input,
+.record-block textarea,
+.inline-fields input,
+.inline-fields select,
+.month-stage-grid select,
+.turning-row input,
+.turning-row select,
+.import-mode select,
+.hzh-card textarea {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  padding: 0.4rem 0.5rem;
+  width: 100%;
+}
+
+.turning-row input[type='number'] { width: 4.5rem; }
+
+.season-card,
+.unverified-card,
+.bagua-cell {
+  border: 1px solid var(--line);
+  padding: 10px;
+  background: #fffaf1;
+  min-width: 0;
+}
+
+.bagua-ring {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bagua-cell b {
+  display: block;
+  font-family: var(--serif);
+  font-size: 22px;
+}
+
+.bagua-cell small,
+.bagua-cell em,
+.season-card small {
+  display: block;
+  color: var(--muted);
+  font-style: normal;
+  font-size: 12px;
+}
+
+.degree-chip {
+  border: 1px solid var(--ink);
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 1023px) {
+  .hzh-grid-2,
+  .season-grid,
+  .unverified-grid,
+  .split-grid,
+  .month-stage-grid,
+  .record-grid,
+  .bagua-ring {
+    grid-template-columns: 1fr;
+  }
+
+  .app-tab-scroll button { font-size: 12px; }
+}
+
+@media (max-width: 640px) {
+  .hzh-panel-head h2 { font-size: 22px; }
+  .hzh-card { padding: 10px; }
+  .relation-node b { font-size: 22px; }
+}
