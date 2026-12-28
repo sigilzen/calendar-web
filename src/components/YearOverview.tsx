@@ -1,8 +1,9 @@
-import { YEAR, buildMonthModel, type DayCell } from '../lib/calendar'
+import { buildMonthModel, type DayCell } from '../lib/calendar'
 import type { DisplayPrefs } from '../lib/prefs'
 import { MonthGrid } from './MonthGrid'
 
 interface YearOverviewProps {
+  year: number
   prefs: DisplayPrefs
   selectedIso: string
   todayIso: string
@@ -11,6 +12,7 @@ interface YearOverviewProps {
 }
 
 export function YearOverview({
+  year,
   prefs,
   selectedIso,
   todayIso,
@@ -21,11 +23,11 @@ export function YearOverview({
     <div className="year-overview">
       {Array.from({ length: 12 }, (_, index) => {
         const month = index + 1
-        const model = buildMonthModel(YEAR, month, prefs.region, prefs.weekStartsOn)
+        const model = buildMonthModel(year, month, prefs.region, prefs.weekStartsOn)
         return (
-          <section key={month} className="year-month">
+          <section key={`${year}-${month}`} className="year-month">
             <button type="button" className="year-month-title" onClick={() => onOpenMonth(month)}>
-              {month}月
+              {year}年{month}月
             </button>
             <MonthGrid
               model={model}

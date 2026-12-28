@@ -60,6 +60,123 @@ button.primary, .segmented .is-on, .month-jump .is-on {
   padding: 22px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lichun-banner {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--ink);
+  background: #fffaf1;
+}
+
+.lichun-banner-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+
+.lichun-note, .lichun-stamp, .lichun-handover, .lichun-year-line, .holiday-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lichun-year-line {
+  margin-top: 8px;
+  color: var(--indigo);
+}
+
+.lichun-pillars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lichun-pillars div {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  text-align: center;
+}
+
+.lichun-pillars span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.lichun-pillars b {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--serif);
+  font-size: 28px;
+  letter-spacing: 0.12em;
+  color: var(--indigo);
+}
+
+.lichun-stamp {
+  font-family: var(--serif);
+  color: var(--ink);
+}
+
+.year-selector {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.year-selector-label {
+  margin: 0;
+  letter-spacing: 0.2em;
+  font-size: 12px;
+  color: var(--vermilion);
+}
+
+.year-selector-row, .year-selector-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.year-selector-row button {
+  min-width: 40px;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0.35rem 0.6rem;
+}
+
+.year-input-wrap input, .year-selector select {
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  color: var(--ink);
+  padding: 0.45rem 0.55rem;
+}
+
+.year-input-wrap input {
+  width: 5.6rem;
+  font-family: var(--serif);
+  font-size: 20px;
+}
+
+.holiday-note {
+  margin-top: 10px;
+}
+
 .plaque-header {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -218,6 +335,31 @@ button.primary, .segmented .is-on, .month-jump .is-on {
 
 .day-cell.is-work { background: rgba(61, 82, 112, 0.06); }
 
+.day-cell.is-lichun {
+  background: #fff4ea;
+  outline: 1px solid var(--vermilion);
+  outline-offset: -1px;
+}
+
+.lichun-shift {
+  font-size: 10px;
+  color: var(--vermilion);
+  letter-spacing: 0.04em;
+}
+
+.lichun-detail-banner {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--vermilion);
+  background: #fff4ea;
+  color: var(--vermilion);
+  font-size: 13px;
+}
+
+.detail-card.is-lichun {
+  border-color: var(--vermilion);
+}
+
 .solar {
   font-family: var(--serif);
   font-size: 22px;
@@ -279,6 +421,15 @@ button.primary, .segmented .is-on, .month-jump .is-on {
 
 .weekend-swatch { background: var(--vermilion); }
 .jieqi-swatch { background: var(--indigo); }
+.lichun-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 4px;
+  vertical-align: -1px;
+  background: #fff4ea;
+  outline: 1px solid var(--vermilion);
+}
 
 .detail-card h2 {
   margin: 4px 0 12px;
@@ -527,6 +678,10 @@ body.ink-saver {
 }
 
 @media (max-width: 900px) {
+  .plaque-header, .main-layout, .year-overview, .lichun-pillars {
+    grid-template-columns: 1fr 1fr;
+  }
+
   .plaque-header, .main-layout, .year-overview {
     grid-template-columns: 1fr;
   }
@@ -536,6 +691,14 @@ body.ink-saver {
   .day-cell { min-height: 78px; }
 
   .solar { font-size: 18px; }
+
+  .day-cell.is-lichun .caption,
+  .day-cell.is-lichun .lichun-shift,
+  .day-cell.is-lichun .lunar,
+  .day-cell.is-lichun .ganzhi {
+    font-size: 10px;
+    line-height: 1.15;
+  }
 
   .month-jump { grid-template-columns: repeat(6, 1fr); }
 

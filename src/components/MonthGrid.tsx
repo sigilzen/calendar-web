@@ -42,7 +42,7 @@ export function MonthGrid({
       </div>
       <div className="weeks">
         {model.weeks.map((week, rowIndex) => (
-          <div className="week-row" key={`${model.month}-${rowIndex}`}>
+          <div className="week-row" key={`${model.year}-${model.month}-${rowIndex}`}>
             {prefs.showIsoWeek ? (
               <span className="iso-cell">{model.isoWeeks[rowIndex]}</span>
             ) : null}
@@ -50,6 +50,7 @@ export function MonthGrid({
               const caption = cellCaption(cell)
               const selected = variant !== 'print' && cell.iso === selectedIso
               const today = variant !== 'print' && cell.iso === todayIso
+              const lichun = Boolean(cell.lichunHandover)
               return (
                 <button
                   type="button"
@@ -62,6 +63,7 @@ export function MonthGrid({
                     cell.holiday ? 'is-holiday' : '',
                     selected ? 'is-selected' : '',
                     today ? 'is-today' : '',
+                    lichun ? 'is-lichun' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
@@ -77,13 +79,18 @@ export function MonthGrid({
                   {variant !== 'mini' && caption ? (
                     <span className="caption">{caption}</span>
                   ) : null}
+                  {variant !== 'mini' && lichun && cell.lichunHandover ? (
+                    <span className="lichun-shift">
+                      {cell.lichunHandover.beforeYear}→{cell.lichunHandover.afterYear}
+                    </span>
+                  ) : null}
                   {variant !== 'mini' && prefs.showLunar && caption !== cell.lunarLabel ? (
                     <span className="lunar">{cell.lunarLabel}</span>
                   ) : null}
                   {variant !== 'mini' && prefs.showGanzhi ? (
                     <span className="ganzhi">{cell.dayGanZhi}</span>
                   ) : null}
-                  {variant === 'mini' && (cell.kind === 'rest' || cell.holiday) ? (
+                  {variant === 'mini' && (cell.kind === 'rest' || cell.holiday || lichun) ? (
                     <span className="mini-dot" />
                   ) : null}
                 </button>

@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { DetailCard } from './components/DetailCard'
 import { HolidayStrip } from './components/HolidayStrip'
+import { LichunBanner } from './components/LichunBanner'
 import { MonthGrid } from './components/MonthGrid'
 import { PrintStudio } from './components/PrintStudio'
 import { YearOverview } from './components/YearOverview'
+import { YearSelector } from './components/YearSelector'
 import {
-  YEAR,
   buildMonthModel,
+  daysInMonth,
   defaultMonth,
   defaultSelectedIso,
   getDayInfo,
@@ -14,8 +16,10 @@ import {
   parseIso,
   type DayCell,
 } from './lib/calendar'
-import { REGIONS, isoDate, type HolidayRegion } from './lib/holidays'
+import { REGIONS, hasOfficialCnSchedule, isoDate, regionSource, type HolidayRegion } from './lib/holidays'
+import { getLichunBaZi } from './lib/lichun'
 import { loadPrefs, savePrefs, type DisplayPrefs } from './lib/prefs'
+import { FEATURED_YEAR, clampYear } from './lib/year'
 import './index.css'
 
 function todayIso(now = new Date()): string {
@@ -24,15 +28,21 @@ function todayIso(now = new Date()): string {
 
 export default function App() {
   const [prefs, setPrefs] = useState<DisplayPrefs>(() => loadPrefs())
-  const [month, setMonth] = useState(() => defaultMonth())
-  const [selectedIso, setSelectedIso] = useState(() => defaultSelectedIso())
+  const year = prefs.year
+  const [month, setMonth] = useState(() => defaultMonth(loadPrefs().year))
+  const [selectedIso, setSelectedIso] = useState(() => defaultSelectedIso(loadPrefs().year))
   const [view, setView] = useState<'month' | 'year'>('month')
   const [printOpen, setPrintOpen] = useState(false)
   const nowIso = todayIso()
+  const lichun = useMemo(() => getLichunBaZi(year), [year])
 
   useEffect(() => {
     savePrefs(prefs)
   }, [prefs])
+
+  useEffect(() => {
+    document.title = `${year} 电子日历牌`
+  }, [year])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -44,18 +54,18 @@ export default function App() {
         const next = event.key === 'ArrowLeft' ? Math.max(1, month - 1) : Math.min(12, month + 1)
         setMonth(next)
         const parsed = parseIso(selectedIso)
-        if (parsed.year !== YEAR || parsed.month !== next) {
-          setSelectedIso(isoDate(YEAR, next, 1))
+        if (parsed.year !== year || parsed.month !== next) {
+          setSelectedIso(isoDate(year, next, 1))
         }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [printOpen, month, selectedIso])
+  }, [printOpen, month, selectedIso, year])
 
   const model = useMemo(
-    () => buildMonthModel(YEAR, month, prefs.region, prefs.weekStartsOn),
-    [month, prefs.region, prefs.weekStartsOn],
+    () => buildMonthModel(year, month, prefs.region, prefs.weekStartsOn),
+    [year, month, prefs.region, prefs.weekStartsOn],
   )
 
   const selected = useMemo(() => {
@@ -63,49 +73,82 @@ export default function App() {
     const info = getDayInfo(parsed.year, parsed.month, parsed.day)
     const fromGrid = model.weeks.flat().find((cell) => cell.iso === selectedIso)
     if (fromGrid) return fromGrid
-    const rebuilt = buildMonthModel(parsed.year === YEAR ? YEAR : parsed.year, parsed.month, prefs.region, prefs.weekStartsOn)
+    const rebuilt = buildMonthModel(parsed.year, parsed.month, prefs.region, prefs.weekStartsOn)
     return (
       rebuilt.weeks.flat().find((cell) => cell.iso === selectedIso) ?? {
         ...info,
         inMonth: parsed.month === month,
-        inYear: parsed.year === YEAR,
+        inYear: parsed.year === year,
         kind: 'normal' as const,
         badge: '',
         markLabel: '',
       }
     )
-  }, [selectedIso, model, month, prefs.region, prefs.weekStartsOn])
+  }, [selectedIso, model, month, year, prefs.region, prefs.weekStartsOn])
 
   const headerDay = selected
   const regionMeta = REGIONS.find((item) => item.id === prefs.region) ?? REGIONS[0]
+  const sourceLine = regionSource(prefs.region, year)
 
   function updatePrefs(patch: Partial<DisplayPrefs>) {
     setPrefs((current) => ({ ...current, ...patch }))
   }
 
+  function applyYear(nextYear: number, nextMonth = month, nextIso?: string) {
+    const clamped = clampYear(nextYear)
+    const safeMonth = Math.min(12, Math.max(1, nextMonth))
+    const parsed = nextIso ? parseIso(nextIso) : parseIso(selectedIso)
+    const day = Math.min(parsed.day || 1, daysInMonth(clamped, safeMonth))
+    updatePrefs({ year: clamped })
+    setMonth(safeMonth)
+    setSelectedIso(nextIso && parseIso(nextIso).year === clamped ? nextIso : isoDate(clamped, safeMonth, day))
+  }
+
   function selectCell(cell: DayCell) {
     setSelectedIso(cell.iso)
-    if (cell.year === YEAR) setMonth(cell.month)
+    if (cell.year !== year) {
+      updatePrefs({ year: clampYear(cell.year) })
+    }
+    if (cell.inMonth || cell.year === year) setMonth(cell.month)
   }
 
   function changeMonth(value: number) {
     setMonth(value)
     const parsed = parseIso(selectedIso)
-    if (parsed.year !== YEAR || parsed.month !== value) {
-      setSelectedIso(isoDate(YEAR, value, 1))
+    if (parsed.year !== year || parsed.month !== value) {
+      setSelectedIso(isoDate(year, value, 1))
     }
   }
 
   function goHome() {
-    const home = defaultMonth()
-    setMonth(home)
+    const now = new Date()
+    if (now.getFullYear() === year) {
+      setMonth(now.getMonth() + 1)
+      setView('month')
+      setSelectedIso(todayIso(now))
+      return
+    }
+    setMonth(1)
     setView('month')
-    setSelectedIso(defaultSelectedIso())
+    setSelectedIso(isoDate(year, 1, 1))
+  }
+
+  function goToday() {
+    const now = new Date()
+    const currentYear = clampYear(now.getFullYear())
+    applyYear(currentYear, now.getMonth() + 1, todayIso(now))
+    setView('month')
+  }
+
+  function goFeaturedYear() {
+    applyYear(FEATURED_YEAR, month)
+    setView('month')
   }
 
   if (printOpen) {
     return (
       <PrintStudio
+        year={year}
         prefs={prefs}
         selectedIso={selectedIso}
         todayIso={nowIso}
@@ -117,13 +160,22 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <LichunBanner info={lichun} />
+
       <header className="plaque-header">
         <div className="brand-block">
           <p className="eyebrow">电子日历牌</p>
-          <h1>2027</h1>
+          <h1>{year}</h1>
           <p className="brand-sub">公历 · 农历 · 干支历</p>
+          <p className="lichun-year-line">{lichun.headerLabel}</p>
         </div>
         <div className="header-meta">
+          <YearSelector
+            year={year}
+            onYear={(next) => applyYear(next)}
+            onToday={goToday}
+            onFeaturedYear={goFeaturedYear}
+          />
           <p className="ganzhi-line">
             {headerDay.yearGanZhi}年 · {headerDay.monthGanZhi}月 · {headerDay.dayGanZhi}日
           </p>
@@ -131,7 +183,7 @@ export default function App() {
             {headerDay.lunarFull} · 生肖{headerDay.shengxiao}
             {headerDay.jieqi ? ` · ${headerDay.jieqi}` : ''}
           </p>
-          <p className="source-line">{regionMeta.source}</p>
+          <p className="source-line">{sourceLine || regionMeta.source}</p>
         </div>
         <div className="header-actions">
           <button type="button" className="primary" onClick={() => setPrintOpen(true)}>
@@ -208,7 +260,7 @@ export default function App() {
             </button>
             <div className="month-title">
               <h2>
-                {YEAR}年{month}月
+                {year}年{month}月
               </h2>
               <p>
                 {prefs.weekStartsOn === 1 ? '周一起始' : '周日起始'} · 点击日期查看日课
@@ -218,7 +270,7 @@ export default function App() {
               下一月
             </button>
             <button type="button" className="ghost" onClick={goHome}>
-              {homeMonthLabel()}
+              {homeMonthLabel(year)}
             </button>
           </section>
 
@@ -249,17 +301,24 @@ export default function App() {
               />
               <div className="legend">
                 <span><b className="badge-rest">休</b> 法定节假日 / 休息日</span>
-                {prefs.region === 'cn' ? <span><b className="badge-work">班</b> 调休工作日</span> : null}
+                {prefs.region === 'cn' && hasOfficialCnSchedule(year) ? (
+                  <span><b className="badge-work">班</b> 调休工作日</span>
+                ) : null}
                 <span><i className="weekend-swatch" /> 周末</span>
                 <span><i className="jieqi-swatch" /> 节气 / 节日</span>
+                <span><i className="lichun-swatch" /> 立春换年</span>
               </div>
-              <HolidayStrip region={prefs.region} year={YEAR} month={month} />
+              {prefs.region === 'cn' && !hasOfficialCnSchedule(year) ? (
+                <p className="holiday-note">已公布国务院放假安排的年份（如 2027）会显示调休补班；其他年份只标注法定节日本身。</p>
+              ) : null}
+              <HolidayStrip region={prefs.region} year={year} month={month} />
             </section>
             <DetailCard cell={selected} region={prefs.region} />
           </div>
         </>
       ) : (
         <YearOverview
+          year={year}
           prefs={prefs}
           selectedIso={selectedIso}
           todayIso={nowIso}
