@@ -45,7 +45,7 @@ export function TushareYearBanner({ year, compact = false, showMonthly = false, 
         <div className="ts-banner-row">
           <p>
             <span className="ts-dot" aria-hidden="true" />
-            配置 Tushare API 与 Token 后，可实时拉取 {year} 年 A 股实盘走势与涨跌数据
+            填写个人 Tushare Token，或由站长解锁服务端配置后，可实时拉取 {year} 年 A 股实盘走势与涨跌数据
           </p>
           <button type="button" onClick={() => ts.openSettings('settings')}>配置 Tushare</button>
         </div>

@@ -17,6 +17,19 @@ npm run build
 
 构建产物位于 `dist/`，可直接部署到 Vercel 等静态托管。
 
+## Tushare 多设备同步
+
+站点对公众开放。服务端 Token 必须同时配置访问密钥，否则拒绝使用，避免公开访客消耗站长的 Tushare 额度。
+
+在 Vercel 项目的 Environment Variables 中配置：
+
+- `TUSHARE_TOKEN`：Tushare Pro Token（仅服务端可见，不会返回给浏览器）
+- `TUSHARE_ACCESS_KEY`：站长访问密钥。未配置时，即使已设置 `TUSHARE_TOKEN` 也不会向公众开放服务端 Token
+- `TUSHARE_API_URL`：可选，默认 `https://api.tushare.pro`
+- `TUSHARE_DEFAULT_INDEX`：可选，默认 `000001.SH`
+
+站长在每台设备的 Tushare 设置中输入访问密钥一次即可解锁；密钥校验通过后写入 HttpOnly Cookie。可随时在设置中锁定本机。公开访客无需访问密钥，仍可浏览全部日历，并填写自己的 Tushare Token 通过 `/api/tushare` 查询。若某台设备保存了本地 Token，则优先使用该本地覆盖配置。
+
 ## 历法说明
 
 - 农历、二十四节气、干支使用 `lunar-javascript`。

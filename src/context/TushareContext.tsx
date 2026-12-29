@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  EMPTY_TUSHARE_SERVER_STATUS,
   clearTushareConfig,
+  fetchTushareServerStatus,
   fetchYearIndexDaily,
-  isConfigured as configIsConfigured,
+  getActiveSource,
+  isEffectivelyConfigured,
   loadTushareConfig,
+  lockTushareServerAccess,
   sanitizeConfig,
   saveTushareConfig,
+  unlockTushareServerAccess,
   yearDataAvailable,
   type TushareConfig,
+  type TushareServerStatus,
   type YearMarketData,
 } from '../services/tushare'
 import { TushareContext, type ModalSection, type TushareContextValue } from './tushareStore'
@@ -20,17 +26,20 @@ interface FetchResult {
 
 export function TushareProvider({ year, children }: { year: number; children: ReactNode }) {
   const [config, setConfigState] = useState<TushareConfig>(() => loadTushareConfig())
+  const [serverStatus, setServerStatus] = useState<TushareServerStatus>(EMPTY_TUSHARE_SERVER_STATUS)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [modalSection, setModalSection] = useState<ModalSection>('settings')
   const [refreshTick, setRefreshTick] = useState(0)
   const [result, setResult] = useState<FetchResult>({ key: '', data: null, error: null })
   const forceRef = useRef(false)
 
-  const configured = configIsConfigured(config)
+  const activeSource = getActiveSource(config, serverStatus)
+  const configured = isEffectivelyConfigured(config, serverStatus)
   const availability = yearDataAvailable(year)
   const unavailableReason = configured && !availability.ok ? availability.reason : null
+  const useServerEnv = activeSource === 'server'
   const activeKey = configured && availability.ok
-    ? `${config.apiUrl}|${config.useProxy}|${config.token}|${config.defaultIndex}|${year}|${refreshTick}`
+    ? `${activeSource}|${config.apiUrl}|${config.useProxy}|${config.token}|${config.defaultIndex}|${year}|${refreshTick}`
     : ''
 
   const setConfig = useCallback((next: TushareConfig) => {
@@ -57,12 +66,45 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     setRefreshTick((tick) => tick + 1)
   }, [])
 
+  const applyServerStatus = useCallback(async () => {
+    try {
+      return await fetchTushareServerStatus()
+    } catch {
+      return { checked: true, serverConfigured: false }
+    }
+  }, [])
+
+  const unlockServerAccess = useCallback(async (accessKey: string) => {
+    const result = await unlockTushareServerAccess(accessKey)
+    if (result.ok) setServerStatus(await applyServerStatus())
+    return result
+  }, [applyServerStatus])
+
+  const lockServerAccess = useCallback(async () => {
+    const result = await lockTushareServerAccess()
+    setServerStatus(await applyServerStatus())
+    setResult({ key: '', data: null, error: null })
+    return result
+  }, [applyServerStatus])
+
+  useEffect(() => {
+    let cancelled = false
+    fetchTushareServerStatus()
+      .then((status) => {
+        if (!cancelled) setServerStatus(status)
+      })
+      .catch(() => {
+        if (!cancelled) setServerStatus({ checked: true, serverConfigured: false })
+      })
+    return () => { cancelled = true }
+  }, [])
+
   useEffect(() => {
     if (!activeKey) return
     let cancelled = false
     const force = forceRef.current
     forceRef.current = false
-    fetchYearIndexDaily(config, config.defaultIndex, year, { force })
+    fetchYearIndexDaily(config, config.defaultIndex, year, { force, useServerEnv })
       .then((data) => {
         if (!cancelled) setResult({ key: activeKey, data, error: null })
       })
@@ -70,7 +112,7 @@ export function TushareProvider({ year, children }: { year: number; children: Re
         if (!cancelled) setResult({ key: activeKey, data: null, error: err instanceof Error ? err.message : String(err) })
       })
     return () => { cancelled = true }
-  }, [activeKey, config, year])
+  }, [activeKey, config, useServerEnv, year])
 
   const matched = Boolean(activeKey) && result.key === activeKey
   const loading = Boolean(activeKey) && !matched
@@ -82,6 +124,10 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     setConfig,
     clearConfig,
     isConfigured: configured,
+    serverStatus,
+    activeSource,
+    unlockServerAccess,
+    lockServerAccess,
     settingsOpen,
     modalSection,
     setModalSection,
@@ -93,7 +139,7 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     error,
     unavailableReason,
     refreshYearData,
-  }), [config, setConfig, clearConfig, configured, settingsOpen, modalSection, openSettings, closeSettings, year, yearMarketData, loading, error, unavailableReason, refreshYearData])
+  }), [config, setConfig, clearConfig, configured, serverStatus, activeSource, unlockServerAccess, lockServerAccess, settingsOpen, modalSection, openSettings, closeSettings, year, yearMarketData, loading, error, unavailableReason, refreshYearData])
 
   return <TushareContext.Provider value={value}>{children}</TushareContext.Provider>
 }

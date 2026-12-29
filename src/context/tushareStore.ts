@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { TushareConfig, YearMarketData } from '../services/tushare'
+import type { TushareConfig, TushareServerStatus, TushareSource, YearMarketData } from '../services/tushare'
 
 export type ModalSection = 'settings' | 'query'
 
@@ -8,6 +8,10 @@ export interface TushareContextValue {
   setConfig: (next: TushareConfig) => void
   clearConfig: () => void
   isConfigured: boolean
+  serverStatus: TushareServerStatus
+  activeSource: TushareSource
+  unlockServerAccess: (accessKey: string) => Promise<{ ok: boolean; error?: string }>
+  lockServerAccess: () => Promise<{ ok: boolean; error?: string }>
   settingsOpen: boolean
   modalSection: ModalSection
   setModalSection: (section: ModalSection) => void
