@@ -34,6 +34,18 @@ export interface RecordExport {
 
 export const RECORD_KEY_PREFIX = 'calendar-web:hzh:annual-record:v1:'
 export const RECORD_INDEX_KEY = 'calendar-web:hzh:annual-record:v1:index'
+export const RECORDS_CHANGED_EVENT = 'calendar-web:hzh:records-changed'
+
+export type RecordsChangeSource = 'local' | 'import' | 'drive'
+
+export interface RecordsChangedDetail {
+  source: RecordsChangeSource
+}
+
+export function notifyRecordsChanged(source: RecordsChangeSource): void {
+  if (typeof window === 'undefined') return
+  window.dispatchEvent(new CustomEvent<RecordsChangedDetail>(RECORDS_CHANGED_EVENT, { detail: { source } }))
+}
 
 export const TREND_TYPES: TrendType[] = ['单边上涨', '单边下跌', '先涨后跌', '先跌后涨', '震荡', '结构性行情']
 export const REVIEW_TYPES: ReviewType[] = ['符合', '部分符合', '不符合', '未评估']
@@ -86,14 +98,36 @@ export function loadRecord(year: number): AnnualRecord {
   }
 }
 
-export function saveRecord(record: AnnualRecord): AnnualRecord {
+export function saveRecord(record: AnnualRecord, options?: { notify?: boolean }): AnnualRecord {
   const next = { ...record, updatedAt: new Date().toISOString() }
   if (next.yearOpen != null && next.yearClose != null && next.yearOpen !== 0) {
     next.yearChangePct = Number((((next.yearClose - next.yearOpen) / next.yearOpen) * 100).toFixed(2))
   }
   localStorage.setItem(recordKey(next.year), JSON.stringify(next))
   saveIndex([...loadIndex(), next.year])
+  if (options?.notify !== false) notifyRecordsChanged('local')
   return next
+}
+
+export function writeRecordPreservingUpdatedAt(record: AnnualRecord): AnnualRecord {
+  const next = { ...emptyRecord(record.year), ...record, year: record.year }
+  localStorage.setItem(recordKey(next.year), JSON.stringify(next))
+  saveIndex([...loadIndex(), next.year])
+  return next
+}
+
+export function replaceAllRecords(records: AnnualRecord[], source: RecordsChangeSource = 'drive'): void {
+  const nextYears = new Set<number>()
+  for (const record of records) {
+    if (!record || !Number.isInteger(record.year)) continue
+    writeRecordPreservingUpdatedAt(record)
+    nextYears.add(record.year)
+  }
+  for (const year of loadIndex()) {
+    if (!nextYears.has(year)) localStorage.removeItem(recordKey(year))
+  }
+  saveIndex([...nextYears])
+  notifyRecordsChanged(source)
 }
 
 export function loadAllRecords(): AnnualRecord[] {
@@ -147,7 +181,7 @@ export function importRecords(records: AnnualRecord[], mode: ImportMode): { writ
     }
     const existingRaw = localStorage.getItem(recordKey(incoming.year))
     if (!existingRaw) {
-      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year })
+      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year }, { notify: false })
       written += 1
       continue
     }
@@ -156,7 +190,7 @@ export function importRecords(records: AnnualRecord[], mode: ImportMode): { writ
       continue
     }
     if (mode === 'overwrite') {
-      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year })
+      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year }, { notify: false })
       written += 1
       continue
     }
@@ -164,11 +198,12 @@ export function importRecords(records: AnnualRecord[], mode: ImportMode): { writ
     const incomingTime = Date.parse(incoming.updatedAt || '') || 0
     const existingTime = Date.parse(existing.updatedAt || '') || 0
     if (incomingTime >= existingTime) {
-      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year })
+      saveRecord({ ...emptyRecord(incoming.year), ...incoming, year: incoming.year }, { notify: false })
       written += 1
     } else {
       skipped += 1
     }
   }
+  if (written > 0) notifyRecordsChanged('import')
   return { written, skipped }
 }
