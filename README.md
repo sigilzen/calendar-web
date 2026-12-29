@@ -17,6 +17,16 @@ npm run build
 
 构建产物位于 `dist/`，可直接部署到 Vercel 等静态托管。
 
+## 立春实盘记录与 Google Drive 同步
+
+「立春年运」页的实际走势记录默认保存在浏览器 `localStorage`，并支持 JSON 导入导出。可选连接 Google Drive 后，全部年份会写入用户自己云端硬盘中的一份可读文件 `calendar-web-records.json`。
+
+- 仅申请最小权限 `https://www.googleapis.com/auth/drive.file`，应用只能访问自己创建或打开的这一份 JSON。
+- 使用 Google Identity Services 浏览器端 OAuth 令牌流，不需要服务器数据库或 Client Secret。
+- Client ID 读取 `VITE_GOOGLE_CLIENT_ID`；若尚未配置，可在记录区的同步设置中填写。
+- Google Cloud Console 需创建 Web 应用 OAuth 客户端、启用 Google Drive API，并把站点来源加入已授权的 JavaScript 来源。
+- 多设备同步按年份比较 `updatedAt`，保留较新的一侧，避免静默覆盖。未登录访客仍只看到本机记录。
+
 ## Tushare 多设备同步
 
 站点对公众开放。服务端 Token 必须同时配置访问密钥，否则拒绝使用，避免公开访客消耗站长的 Tushare 额度。

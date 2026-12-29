@@ -301,6 +301,59 @@
 
 .record-block { margin-top: 10px; }
 
+.drive-sync {
+  margin: 12px 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: #fffaf1;
+  display: grid;
+  gap: 8px;
+}
+
+.drive-sync .hzh-note,
+.drive-sync .save-status,
+.drive-sync .hzh-alert,
+.drive-sync-head p {
+  margin: 0;
+}
+
+.drive-sync-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.drive-sync-head p { margin: 6px 0 0; }
+
+.drive-sync-status {
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  font-size: 13px;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.drive-sync-status.is-已连接 { border-color: #2f6b3a; color: #2f6b3a; }
+.drive-sync-status.is-同步中 { border-color: var(--indigo); color: var(--indigo); }
+.drive-sync-status.is-同步失败 { border-color: var(--vermilion); color: var(--vermilion); }
+
+.drive-sync-settings {
+  display: grid;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.drive-sync-link {
+  align-self: center;
+  color: var(--indigo);
+}
+
+.drive-sync code {
+  font-size: 12px;
+}
+
 .record-grid input,
 .record-grid select,
 .record-block input,

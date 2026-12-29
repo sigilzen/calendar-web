@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTushare } from '../../context/tushareStore'
 import {
+  RECORDS_CHANGED_EVENT,
   REVIEW_TYPES,
   TREND_TYPES,
   downloadJson,
@@ -14,11 +15,13 @@ import {
   todayStamp,
   type AnnualRecord,
   type ImportMode,
+  type RecordsChangedDetail,
   type ReviewType,
   type TrendType,
   type TurningKind,
 } from '../../lib/hzh/records'
 import { buildYearSummaryText, formatTradeDate, indexName } from '../../services/tushare'
+import { DriveSyncPanel } from './DriveSyncPanel'
 
 interface AnnualRecordFormProps {
   year: number
@@ -38,23 +41,51 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
   const [importMode, setImportMode] = useState<ImportMode>('merge')
   const [importMessage, setImportMessage] = useState('')
   const [fillNotice, setFillNotice] = useState('')
-  const skipSave = useRef(true)
+  const [baseline, setBaseline] = useState(() => JSON.stringify(loadRecord(year)))
   const fileRef = useRef<HTMLInputElement>(null)
   const ts = useTushare()
   const market = ts.yearMarketData && ts.yearMarketData.year === year ? ts.yearMarketData : null
+  const [recordYear, setRecordYear] = useState(year)
+
+  function hydrate(nextYear: number) {
+    const next = loadRecord(nextYear)
+    setBaseline(JSON.stringify(next))
+    setRecord(next)
+  }
+
+  if (year !== recordYear) {
+    const next = loadRecord(year)
+    setRecordYear(year)
+    setBaseline(JSON.stringify(next))
+    setRecord(next)
+    setSavedAt('')
+    setFillNotice('')
+    setIndexYears(loadIndex())
+  }
 
   useEffect(() => {
-    if (skipSave.current) {
-      skipSave.current = false
-      return
+    const onRecordsChanged = (event: Event) => {
+      const source = (event as CustomEvent<RecordsChangedDetail>).detail?.source
+      if (source !== 'drive' && source !== 'import') return
+      hydrate(year)
+      setIndexYears(loadIndex())
     }
+    window.addEventListener(RECORDS_CHANGED_EVENT, onRecordsChanged)
+    return () => window.removeEventListener(RECORDS_CHANGED_EVENT, onRecordsChanged)
+  }, [year])
+
+  useEffect(() => {
+    if (record.year !== year) return
+    if (JSON.stringify(record) === baseline) return
     const timer = window.setTimeout(() => {
-      saveRecord(record)
+      const saved = saveRecord(record)
+      setBaseline(JSON.stringify(saved))
+      setRecord(saved)
       setSavedAt(new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }))
       setIndexYears(loadIndex())
     }, 500)
     return () => window.clearTimeout(timer)
-  }, [record])
+  }, [record, year, baseline])
 
   function patch(partial: Partial<AnnualRecord>) {
     setRecord((current) => ({ ...current, ...partial, year }))
@@ -103,7 +134,7 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
       const parsed = parseImport(await file.text())
       const result = importRecords(parsed.records, importMode)
       setImportMessage(`导入完成：写入 ${result.written} 年，跳过 ${result.skipped} 年。`)
-      setRecord(loadRecord(year))
+      hydrate(year)
       setIndexYears(loadIndex())
     } catch (error) {
       setImportMessage(error instanceof Error ? error.message : '导入失败')
@@ -120,7 +151,8 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
           </button>
         ) : null}
       </div>
-      <p className="hzh-lead">按立春年分别保存于本机 localStorage。自动保存，仅供个人复盘。</p>
+      <p className="hzh-lead">按立春年分别保存于本机 localStorage。自动保存，仅供个人复盘。连接 Google Drive 后，会把全部年份写入你自己云端硬盘中的一份 JSON 文件。</p>
+      <DriveSyncPanel />
       {fillNotice ? <p className="hzh-note">{fillNotice}</p> : null}
       <p className="save-status">{savedAt ? `已保存 ${savedAt}` : record.updatedAt ? `上次保存 ${record.updatedAt.slice(11, 16)}` : '尚未保存'}</p>
 
@@ -261,7 +293,15 @@ export function AnnualRecordForm({ year, onYear }: AnnualRecordFormProps) {
             event.target.value = ''
           }}
         />
-        <button type="button" className="ghost" onClick={() => { setRecord(emptyRecord(year)); saveRecord(emptyRecord(year)); setIndexYears(loadIndex()) }}>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => {
+            saveRecord(emptyRecord(year))
+            hydrate(year)
+            setIndexYears(loadIndex())
+          }}
+        >
           清空本年
         </button>
       </div>
