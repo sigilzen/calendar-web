@@ -22,24 +22,97 @@ import { MarketLineChart } from './MarketLineChart'
 function ServerStatusBanner() {
   const { config, serverStatus } = useTushare()
   const localToken = Boolean(config.token.trim())
+  if (serverStatus.serverTokenConfigured && !serverStatus.accessKeyConfigured) {
+    return (
+      <p className="ts-status-banner is-locked">
+        服务端已配置 <code>TUSHARE_TOKEN</code>，但尚未配置 <code>TUSHARE_ACCESS_KEY</code>，已拒绝公开使用服务端 Token。请先在 Vercel 环境变量中设置访问密钥。访客仍可填写自己的 Token。
+      </p>
+    )
+  }
   if (serverStatus.serverConfigured && !localToken) {
     return (
       <p className="ts-status-banner is-server">
-        已启用服务端云端配置（Vercel 环境变量），手机/电脑多设备打开即自动同步，无需重复填写 Token。
+        本机已解锁服务端云端配置。手机/电脑输入访问密钥后即可同步，无需重复填写 Token。
       </p>
     )
   }
   if (serverStatus.serverConfigured && localToken) {
     return (
       <p className="ts-status-banner is-local">
-        当前正使用本地浏览器覆盖配置；清空本地 Token 后将自动恢复使用服务端云端配置。
+        当前正使用本地浏览器覆盖配置；清空本地 Token 后将自动恢复使用已解锁的服务端云端配置。
+      </p>
+    )
+  }
+  if (serverStatus.accessKeyRequired && serverStatus.accessKeyConfigured && !serverStatus.unlocked) {
+    return (
+      <p className="ts-status-banner is-locked">
+        服务端已配置 Tushare Token，但本机尚未解锁。站长可在下方填写访问密钥；其他访客请填写自己的 Token，无需访问密钥。
       </p>
     )
   }
   return (
     <p className="ts-status-banner is-none">
-      在 Vercel 项目环境变量中设置 <code>TUSHARE_TOKEN</code>（以及可选的 <code>TUSHARE_API_URL</code>）后，即可在多设备上自动同步，无需每台设备重复填写 Token。
+      访客可在本机填写自己的 Tushare Token。站长如需多设备同步，请在 Vercel 同时配置 <code>TUSHARE_TOKEN</code> 与 <code>TUSHARE_ACCESS_KEY</code>，再在每台设备输入访问密钥解锁。
     </p>
+  )
+}
+
+function AccessKeySection() {
+  const { serverStatus, unlockServerAccess, lockServerAccess } = useTushare()
+  const [accessKey, setAccessKey] = useState('')
+  const [showKey, setShowKey] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+
+  if (!serverStatus.serverTokenConfigured) return null
+
+  async function onUnlock() {
+    setBusy(true)
+    setMessage('')
+    const result = await unlockServerAccess(accessKey)
+    setBusy(false)
+    if (result.ok) {
+      setAccessKey('')
+      setMessage('本机已解锁服务端同步')
+    } else {
+      setMessage(result.error || '解锁失败')
+    }
+  }
+
+  async function onLock() {
+    setBusy(true)
+    setMessage('')
+    const result = await lockServerAccess()
+    setBusy(false)
+    setAccessKey('')
+    setMessage(result.ok ? '本机已锁定服务端同步' : (result.error || '锁定失败'))
+  }
+
+  return (
+    <div className="ts-access-block">
+      <label className="record-block">访问密钥（仅站长多设备同步需要）
+        <span className="ts-token-row">
+          <input
+            type={showKey ? 'text' : 'password'}
+            value={accessKey}
+            onChange={(event) => { setAccessKey(event.target.value); setMessage('') }}
+            placeholder={serverStatus.unlocked ? '本机已解锁，可重新填写以更换' : 'TUSHARE_ACCESS_KEY'}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={!serverStatus.accessKeyConfigured}
+          />
+          <button type="button" onClick={() => setShowKey((value) => !value)}>{showKey ? '隐藏' : '显示'}</button>
+        </span>
+      </label>
+      <p className="hzh-note">访问密钥只用于解锁服务端 Token，校验通过后保存在本机 HttpOnly Cookie 中，不会写入页面，也不会返回给浏览器脚本。</p>
+      <div className="record-actions ts-actions">
+        <button type="button" className="primary" onClick={() => void onUnlock()} disabled={busy || !serverStatus.accessKeyConfigured || !accessKey.trim()}>
+          {busy ? '处理中…' : '解锁本机'}
+        </button>
+        <button type="button" className="ghost" onClick={() => void onLock()} disabled={busy || !serverStatus.unlocked}>锁定本机</button>
+        {message ? <span className="save-status">{message}</span> : null}
+      </div>
+    </div>
   )
 }
 
@@ -81,6 +154,7 @@ function SettingsSection() {
   return (
     <div className="ts-settings">
       <ServerStatusBanner />
+      <AccessKeySection />
       <label className="record-block">API 接口地址
         <input
           value={draft.apiUrl}
@@ -102,14 +176,14 @@ function SettingsSection() {
             type={showToken ? 'text' : 'password'}
             value={draft.token}
             onChange={(event) => patch({ token: event.target.value })}
-            placeholder={serverStatus.serverConfigured ? '留空则使用服务端云端 Token' : 'Tushare Pro Token'}
+            placeholder={serverStatus.serverConfigured ? '留空则使用已解锁的服务端 Token' : 'Tushare Pro Token（访客填写自己的）'}
             autoComplete="off"
             spellCheck={false}
           />
           <button type="button" onClick={() => setShowToken((value) => !value)}>{showToken ? '隐藏' : '显示'}</button>
         </span>
       </label>
-      <p className="hzh-note">本地 Token 仅保存在本机浏览器 localStorage。启用服务端云端配置时，Token 只存在于 Vercel 环境变量，浏览器请求不会带回该 Token。</p>
+      <p className="hzh-note">本地 Token 仅保存在本机浏览器 localStorage，访客无需访问密钥即可使用自己的 Token。服务端 Token 只存在于 Vercel 环境变量，解锁后浏览器请求也不会带回该 Token。</p>
 
       <label className="record-block">默认基准指数
         <select value={draft.defaultIndex} onChange={(event) => patch({ defaultIndex: event.target.value })}>
@@ -162,7 +236,7 @@ function QuerySection() {
   if (!isConfigured) {
     return (
       <div className="ts-query">
-        <p>尚未配置 Tushare Token，且服务端也未启用云端配置，无法查询行情。</p>
+        <p>尚未配置个人 Tushare Token，且本机也未解锁服务端云端配置，无法查询行情。</p>
         <button type="button" className="primary" onClick={() => openSettings('settings')}>前往接口设置</button>
       </div>
     )

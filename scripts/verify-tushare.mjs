@@ -16,6 +16,7 @@ import {
   rowsToBars,
   testTushareConnection,
   TushareError,
+  unlockTushareServerAccess,
 } from '../src/services/tushare.ts'
 import tushareApi from '../api/tushare.ts'
 
@@ -173,9 +174,12 @@ const parsedStatus = parseTushareServerStatus({
   defaultIndex: '000300.SH',
   token: 'should-not-be-copied',
   TUSHARE_TOKEN: 'should-not-be-copied',
+  accessKey: 'should-not-be-copied-key',
+  TUSHARE_ACCESS_KEY: 'should-not-be-copied-key',
 })
 assert(parsedStatus.serverConfigured === true && parsedStatus.defaultIndex === '000300.SH', 'parse server status fields')
 assert(!('token' in parsedStatus) && !JSON.stringify(parsedStatus).includes('should-not-be-copied'), 'parsed server status never keeps a token')
+assert(!JSON.stringify(parsedStatus).includes('should-not-be-copied-key'), 'parsed server status never keeps an access key')
 
 const offlineStatus = await fetchTushareServerStatus(async () => {
   throw new Error('offline')
@@ -238,28 +242,66 @@ try {
 assert(localBlocked instanceof TushareError && localBlocked.kind === 'config', 'callTushare still requires a token when server env is not used')
 
 const SECRET = 'super-secret-tushare-token-do-not-leak'
+const ACCESS_KEY = 'owner-access-key-do-not-leak'
 const previousToken = process.env.TUSHARE_TOKEN
 const previousUrl = process.env.TUSHARE_API_URL
 const previousIndex = process.env.TUSHARE_DEFAULT_INDEX
+const previousAccess = process.env.TUSHARE_ACCESS_KEY
 process.env.TUSHARE_TOKEN = SECRET
 process.env.TUSHARE_API_URL = 'https://api.tushare.pro'
 process.env.TUSHARE_DEFAULT_INDEX = '000300.SH'
+delete process.env.TUSHARE_ACCESS_KEY
+
+function leaksSecret(text) {
+  return text.includes(SECRET) || text.includes(ACCESS_KEY)
+}
 
 try {
+  const apiSource = await (await import('node:fs/promises')).readFile(new URL('../api/tushare.ts', import.meta.url), 'utf8')
+  assert(apiSource.includes('timingSafeEqual'), 'access key comparison uses crypto.timingSafeEqual')
+
+  const failClosedGet = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'GET' }))
+  const failClosedGetText = await failClosedGet.text()
+  const failClosedGetBody = JSON.parse(failClosedGetText)
+  assert(failClosedGetBody.serverConfigured === false, 'GET stays locked when TUSHARE_ACCESS_KEY is missing')
+  assert(failClosedGetBody.serverTokenConfigured === true, 'GET reports that a server token exists')
+  assert(failClosedGetBody.accessKeyConfigured === false, 'GET reports missing access key')
+  assert(!leaksSecret(failClosedGetText), 'fail-closed GET never leaks secrets')
+
+  const failClosedPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
+  }))
+  const failClosedPostBody = await failClosedPost.json()
+  assert(failClosedPost.status === 403, 'POST refuses server token when TUSHARE_ACCESS_KEY is missing')
+  assert(String(failClosedPostBody.error).includes('TUSHARE_ACCESS_KEY'), 'fail-closed error tells owner to configure TUSHARE_ACCESS_KEY')
+  assert(!leaksSecret(JSON.stringify(failClosedPostBody)), 'fail-closed POST never leaks secrets')
+
+  process.env.TUSHARE_ACCESS_KEY = ACCESS_KEY
+
   const getRes = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'GET' }))
   const getText = await getRes.text()
   const getBody = JSON.parse(getText)
   assert(getRes.status === 200, 'GET /api/tushare returns 200')
   assert(getRes.headers.get('Cache-Control') === 'no-store', 'GET /api/tushare sets Cache-Control no-store')
-  assert(getBody.serverConfigured === true, 'GET reports serverConfigured true when TUSHARE_TOKEN is set')
+  assert(getBody.serverConfigured === false, 'GET reports serverConfigured false until this device is unlocked')
+  assert(getBody.accessKeyRequired === true && getBody.unlocked === false, 'GET reports that an access key is required')
   assert(getBody.defaultApiUrl === 'https://api.tushare.pro', 'GET returns defaultApiUrl')
   assert(getBody.defaultIndex === '000300.SH', 'GET returns defaultIndex from env')
-  assert(!getText.includes(SECRET) && !('token' in getBody) && !('TUSHARE_TOKEN' in getBody), 'GET never leaks TUSHARE_TOKEN')
+  assert(!leaksSecret(getText) && !('token' in getBody) && !('TUSHARE_TOKEN' in getBody) && !('accessKey' in getBody) && !('TUSHARE_ACCESS_KEY' in getBody), 'GET never leaks TUSHARE_TOKEN or TUSHARE_ACCESS_KEY')
+
+  const unlockedGet = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+    method: 'GET',
+    headers: { 'X-Tushare-Access-Key': ACCESS_KEY },
+  }))
+  const unlockedGetBody = await unlockedGet.json()
+  assert(unlockedGetBody.serverConfigured === true && unlockedGetBody.unlocked === true, 'GET with a valid access key reports unlocked server config')
 
   const putRes = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'PUT' }))
   const putBody = await putRes.json()
   assert(putRes.status === 405 && typeof putBody.error === 'string', 'non GET/POST methods return 405 JSON')
-  assert(!JSON.stringify(putBody).includes(SECRET), '405 response never leaks TUSHARE_TOKEN')
+  assert(!leaksSecret(JSON.stringify(putBody)), '405 response never leaks secrets')
 
   const originalFetch = globalThis.fetch
   let upstreamBody = null
@@ -268,23 +310,39 @@ try {
     return jsonResponse(tradeCalOk)
   }
   try {
-    const serverPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+    const publicPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
     }))
+    const publicPostBody = await publicPost.json()
+    assert(publicPost.status === 401, 'public POST cannot use server token without access key')
+    assert(!leaksSecret(JSON.stringify(publicPostBody)), 'unauthorized server-token POST never leaks secrets')
+
+    const wrongKeyPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Tushare-Access-Key': 'wrong-key' },
+      body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
+    }))
+    assert(wrongKeyPost.status === 401, 'wrong access key cannot use server token')
+
+    const serverPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Tushare-Access-Key': ACCESS_KEY },
+      body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
+    }))
     const serverPostText = await serverPost.text()
-    assert(serverPost.status === 200, 'POST with empty token uses server env')
+    assert(serverPost.status === 200, 'POST with empty token uses server env after access key unlock')
     assert(upstreamBody.body.token === SECRET, 'server injects TUSHARE_TOKEN upstream')
-    assert(!serverPostText.includes(SECRET), 'POST success response never leaks TUSHARE_TOKEN')
+    assert(!leaksSecret(serverPostText), 'POST success response never leaks secrets')
 
     const localPost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ api_name: 'trade_cal', token: 'browser-override', targetUrl: 'https://api.tushare.pro', params: {}, fields: '' }),
     }))
-    assert(localPost.status === 200, 'POST with local token override succeeds')
-    assert(upstreamBody.body.token === 'browser-override', 'local override token is forwarded instead of server token')
+    assert(localPost.status === 200, 'POST with personal token succeeds without access key')
+    assert(upstreamBody.body.token === 'browser-override', 'personal token is forwarded instead of server token')
 
     const blocked = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
       method: 'POST',
@@ -293,10 +351,52 @@ try {
     }))
     const blockedBody = await blocked.json()
     assert(blocked.status === 400, 'SSRF protection still blocks localhost targetUrl')
-    assert(!JSON.stringify(blockedBody).includes(SECRET), 'SSRF error never leaks TUSHARE_TOKEN')
+    assert(!leaksSecret(JSON.stringify(blockedBody)), 'SSRF error never leaks secrets')
+
+    const badUnlock = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'unlock', accessKey: 'wrong-key' }),
+    }))
+    const badUnlockText = await badUnlock.text()
+    assert(badUnlock.status === 401, 'unlock rejects a wrong access key')
+    assert(!leaksSecret(badUnlockText), 'unlock error never leaks secrets')
+
+    const unlock = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'unlock', accessKey: ACCESS_KEY }),
+    }))
+    const unlockText = await unlock.text()
+    const setCookie = unlock.headers.get('Set-Cookie') || ''
+    assert(unlock.status === 200, 'unlock accepts the owner access key')
+    assert(setCookie.includes('HttpOnly') && setCookie.includes('calendar_web_tushare_access='), 'unlock sets an HttpOnly access cookie')
+    assert(!leaksSecret(unlockText), 'unlock response body never leaks secrets')
+
+    const cookiePost = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: 'calendar_web_tushare_access=' + encodeURIComponent(ACCESS_KEY) },
+      body: JSON.stringify({ api_name: 'trade_cal', token: '', useServerEnv: true, params: {}, fields: '' }),
+    }))
+    assert(cookiePost.status === 200, 'HttpOnly access cookie can authorize server-token POST')
+
+    const lock = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'lock' }),
+    }))
+    const lockCookie = lock.headers.get('Set-Cookie') || ''
+    assert(lock.status === 200 && lockCookie.includes('Max-Age=0'), 'lock clears the access cookie')
   } finally {
     globalThis.fetch = originalFetch
   }
+
+  const unlockHelper = await unlockTushareServerAccess(ACCESS_KEY, async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? '{}'))
+    assert(body.action === 'unlock' && body.accessKey === ACCESS_KEY, 'unlock helper posts the access key')
+    return jsonResponse({ unlocked: true })
+  })
+  assert(unlockHelper.ok === true, 'unlock helper succeeds on 200')
 
   delete process.env.TUSHARE_TOKEN
   const missing = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', {
@@ -307,7 +407,7 @@ try {
   const missingBody = await missing.json()
   assert(missing.status === 400, 'POST without token or server env returns 400')
   assert(missingBody.error === '未配置 Tushare Token（请在设置中填写或在 Vercel 环境变量中配置 TUSHARE_TOKEN）', 'missing token error message matches spec')
-  assert(!JSON.stringify(missingBody).includes(SECRET), 'missing-token error never leaks TUSHARE_TOKEN')
+  assert(!leaksSecret(JSON.stringify(missingBody)), 'missing-token error never leaks secrets')
 
   const getOff = await tushareApi.fetch(new Request('https://calendar.example/api/tushare', { method: 'GET' }))
   const getOffBody = await getOff.json()
@@ -319,6 +419,8 @@ try {
   else process.env.TUSHARE_API_URL = previousUrl
   if (previousIndex === undefined) delete process.env.TUSHARE_DEFAULT_INDEX
   else process.env.TUSHARE_DEFAULT_INDEX = previousIndex
+  if (previousAccess === undefined) delete process.env.TUSHARE_ACCESS_KEY
+  else process.env.TUSHARE_ACCESS_KEY = previousAccess
 }
 
 if (failed) {

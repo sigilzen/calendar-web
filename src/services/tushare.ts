@@ -12,7 +12,12 @@ export interface TushareConfig {
 
 export interface TushareServerStatus {
   checked: boolean
+  /** True only when this device is unlocked and may use the server-side Tushare token. */
   serverConfigured: boolean
+  serverTokenConfigured?: boolean
+  accessKeyConfigured?: boolean
+  accessKeyRequired?: boolean
+  unlocked?: boolean
   defaultApiUrl?: string
   defaultIndex?: string
 }
@@ -96,7 +101,7 @@ export function getActiveSource(config: TushareConfig, serverStatus: TushareServ
   return 'none'
 }
 
-/** Effective configured state: local token override, or Vercel server env. */
+/** Effective configured state: local token override, or unlocked Vercel server env. */
 export function isEffectivelyConfigured(config: TushareConfig, serverStatus: TushareServerStatus): boolean {
   return Boolean(config.token.trim()) || serverStatus.serverConfigured
 }
@@ -109,6 +114,10 @@ export function parseTushareServerStatus(payload: unknown): TushareServerStatus 
   return {
     checked: true,
     serverConfigured: body.serverConfigured === true,
+    serverTokenConfigured: body.serverTokenConfigured === true,
+    accessKeyConfigured: body.accessKeyConfigured === true,
+    accessKeyRequired: body.accessKeyRequired === true,
+    unlocked: body.unlocked === true,
     defaultApiUrl: typeof body.defaultApiUrl === 'string' && body.defaultApiUrl.trim() ? body.defaultApiUrl.trim() : undefined,
     defaultIndex: typeof body.defaultIndex === 'string' && body.defaultIndex.trim() ? body.defaultIndex.trim() : undefined,
   }
@@ -120,7 +129,7 @@ export async function fetchTushareServerStatus(fetchImpl?: FetchLike): Promise<T
   const fallback: TushareServerStatus = { checked: true, serverConfigured: false }
   try {
     const fetchFn = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init))
-    const response = await fetchFn(TUSHARE_PROXY_PATH, { method: 'GET', cache: 'no-store' })
+    const response = await fetchFn(TUSHARE_PROXY_PATH, { method: 'GET', cache: 'no-store', credentials: 'same-origin' })
     if (!response.ok) return fallback
     const text = await response.text()
     let payload: unknown
@@ -133,6 +142,39 @@ export async function fetchTushareServerStatus(fetchImpl?: FetchLike): Promise<T
   } catch {
     return fallback
   }
+}
+
+async function postAccessAction(action: 'unlock' | 'lock', accessKey?: string, fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  const fetchFn = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init))
+  try {
+    const response = await fetchFn(TUSHARE_PROXY_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(action === 'unlock' ? { action, accessKey: accessKey ?? '' } : { action }),
+    })
+    const text = await response.text()
+    let payload: { error?: string; unlocked?: boolean } = {}
+    try {
+      payload = JSON.parse(text) as { error?: string; unlocked?: boolean }
+    } catch {
+      return { ok: false, error: '访问密钥接口返回非 JSON 内容' }
+    }
+    if (!response.ok) return { ok: false, error: payload.error || `HTTP ${response.status}` }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+export async function unlockTushareServerAccess(accessKey: string, fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  const clean = accessKey.trim()
+  if (!clean) return { ok: false, error: '请填写访问密钥' }
+  return postAccessAction('unlock', clean, fetchImpl)
+}
+
+export async function lockTushareServerAccess(fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  return postAccessAction('lock', undefined, fetchImpl)
 }
 
 export function sanitizeConfig(input: Partial<TushareConfig> | null | undefined): TushareConfig {
@@ -258,6 +300,7 @@ async function postJson(url: string, body: unknown, options: CallOptions): Promi
     response = await fetchImpl(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify(body),
       signal: options.signal,
     })

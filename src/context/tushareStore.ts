@@ -10,6 +10,8 @@ export interface TushareContextValue {
   isConfigured: boolean
   serverStatus: TushareServerStatus
   activeSource: TushareSource
+  unlockServerAccess: (accessKey: string) => Promise<{ ok: boolean; error?: string }>
+  lockServerAccess: () => Promise<{ ok: boolean; error?: string }>
   settingsOpen: boolean
   modalSection: ModalSection
   setModalSection: (section: ModalSection) => void

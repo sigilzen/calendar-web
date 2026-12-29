@@ -7,8 +7,10 @@ import {
   getActiveSource,
   isEffectivelyConfigured,
   loadTushareConfig,
+  lockTushareServerAccess,
   sanitizeConfig,
   saveTushareConfig,
+  unlockTushareServerAccess,
   yearDataAvailable,
   type TushareConfig,
   type TushareServerStatus,
@@ -64,6 +66,27 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     setRefreshTick((tick) => tick + 1)
   }, [])
 
+  const applyServerStatus = useCallback(async () => {
+    try {
+      return await fetchTushareServerStatus()
+    } catch {
+      return { checked: true, serverConfigured: false }
+    }
+  }, [])
+
+  const unlockServerAccess = useCallback(async (accessKey: string) => {
+    const result = await unlockTushareServerAccess(accessKey)
+    if (result.ok) setServerStatus(await applyServerStatus())
+    return result
+  }, [applyServerStatus])
+
+  const lockServerAccess = useCallback(async () => {
+    const result = await lockTushareServerAccess()
+    setServerStatus(await applyServerStatus())
+    setResult({ key: '', data: null, error: null })
+    return result
+  }, [applyServerStatus])
+
   useEffect(() => {
     let cancelled = false
     fetchTushareServerStatus()
@@ -103,6 +126,8 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     isConfigured: configured,
     serverStatus,
     activeSource,
+    unlockServerAccess,
+    lockServerAccess,
     settingsOpen,
     modalSection,
     setModalSection,
@@ -114,7 +139,7 @@ export function TushareProvider({ year, children }: { year: number; children: Re
     error,
     unavailableReason,
     refreshYearData,
-  }), [config, setConfig, clearConfig, configured, serverStatus, activeSource, settingsOpen, modalSection, openSettings, closeSettings, year, yearMarketData, loading, error, unavailableReason, refreshYearData])
+  }), [config, setConfig, clearConfig, configured, serverStatus, activeSource, unlockServerAccess, lockServerAccess, settingsOpen, modalSection, openSettings, closeSettings, year, yearMarketData, loading, error, unavailableReason, refreshYearData])
 
   return <TushareContext.Provider value={value}>{children}</TushareContext.Provider>
 }
