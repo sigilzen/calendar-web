@@ -1023,6 +1023,20 @@
 .ts-token-row input { flex: 1 1 auto; min-width: 0; }
 .ts-settings .record-block input,
 .ts-settings .record-block select { width: 100%; }
+.ts-status-banner {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ts-status-banner.is-server { border-color: #2e9d57; background: #f3faf5; }
+.ts-status-banner.is-local { border-color: #c4a15a; background: #fbf6ea; }
+.ts-status-banner.is-locked { border-color: #b36b4a; background: #fbf1ea; }
+.ts-status-banner code { font-size: 12px; }
+.ts-access-block { margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ts-toggle { margin-top: 10px; align-items: flex-start; }
 .ts-actions { margin-top: 12px; }
 .ts-test { margin-top: 8px; }

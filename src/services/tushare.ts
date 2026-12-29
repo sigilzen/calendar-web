@@ -10,6 +10,25 @@ export interface TushareConfig {
   defaultIndex: string
 }
 
+export interface TushareServerStatus {
+  checked: boolean
+  /** True only when this device is unlocked and may use the server-side Tushare token. */
+  serverConfigured: boolean
+  serverTokenConfigured?: boolean
+  accessKeyConfigured?: boolean
+  accessKeyRequired?: boolean
+  unlocked?: boolean
+  defaultApiUrl?: string
+  defaultIndex?: string
+}
+
+export type TushareSource = 'local' | 'server' | 'none'
+
+export const EMPTY_TUSHARE_SERVER_STATUS: TushareServerStatus = {
+  checked: false,
+  serverConfigured: false,
+}
+
 export const TUSHARE_CONFIG_KEY = 'calendar_web_tushare_config_v1'
 export const DEFAULT_TUSHARE_API_URL = 'https://api.tushare.pro'
 export const TUSHARE_PROXY_PATH = '/api/tushare'
@@ -74,6 +93,88 @@ export function indexName(tsCode: string): string {
 
 export function isConfigured(config: TushareConfig): boolean {
   return config.token.trim().length > 0
+}
+
+export function getActiveSource(config: TushareConfig, serverStatus: TushareServerStatus): TushareSource {
+  if (config.token.trim()) return 'local'
+  if (serverStatus.serverConfigured) return 'server'
+  return 'none'
+}
+
+/** Effective configured state: local token override, or unlocked Vercel server env. */
+export function isEffectivelyConfigured(config: TushareConfig, serverStatus: TushareServerStatus): boolean {
+  return Boolean(config.token.trim()) || serverStatus.serverConfigured
+}
+
+export function parseTushareServerStatus(payload: unknown): TushareServerStatus {
+  if (!payload || typeof payload !== 'object') {
+    return { checked: true, serverConfigured: false }
+  }
+  const body = payload as Record<string, unknown>
+  return {
+    checked: true,
+    serverConfigured: body.serverConfigured === true,
+    serverTokenConfigured: body.serverTokenConfigured === true,
+    accessKeyConfigured: body.accessKeyConfigured === true,
+    accessKeyRequired: body.accessKeyRequired === true,
+    unlocked: body.unlocked === true,
+    defaultApiUrl: typeof body.defaultApiUrl === 'string' && body.defaultApiUrl.trim() ? body.defaultApiUrl.trim() : undefined,
+    defaultIndex: typeof body.defaultIndex === 'string' && body.defaultIndex.trim() ? body.defaultIndex.trim() : undefined,
+  }
+}
+
+type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
+
+export async function fetchTushareServerStatus(fetchImpl?: FetchLike): Promise<TushareServerStatus> {
+  const fallback: TushareServerStatus = { checked: true, serverConfigured: false }
+  try {
+    const fetchFn = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init))
+    const response = await fetchFn(TUSHARE_PROXY_PATH, { method: 'GET', cache: 'no-store', credentials: 'same-origin' })
+    if (!response.ok) return fallback
+    const text = await response.text()
+    let payload: unknown
+    try {
+      payload = JSON.parse(text)
+    } catch {
+      return fallback
+    }
+    return parseTushareServerStatus(payload)
+  } catch {
+    return fallback
+  }
+}
+
+async function postAccessAction(action: 'unlock' | 'lock', accessKey?: string, fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  const fetchFn = fetchImpl ?? ((input: string, init?: RequestInit) => fetch(input, init))
+  try {
+    const response = await fetchFn(TUSHARE_PROXY_PATH, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(action === 'unlock' ? { action, accessKey: accessKey ?? '' } : { action }),
+    })
+    const text = await response.text()
+    let payload: { error?: string; unlocked?: boolean } = {}
+    try {
+      payload = JSON.parse(text) as { error?: string; unlocked?: boolean }
+    } catch {
+      return { ok: false, error: '访问密钥接口返回非 JSON 内容' }
+    }
+    if (!response.ok) return { ok: false, error: payload.error || `HTTP ${response.status}` }
+    return { ok: true }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+export async function unlockTushareServerAccess(accessKey: string, fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  const clean = accessKey.trim()
+  if (!clean) return { ok: false, error: '请填写访问密钥' }
+  return postAccessAction('unlock', clean, fetchImpl)
+}
+
+export async function lockTushareServerAccess(fetchImpl?: FetchLike): Promise<{ ok: boolean; error?: string }> {
+  return postAccessAction('lock', undefined, fetchImpl)
 }
 
 export function sanitizeConfig(input: Partial<TushareConfig> | null | undefined): TushareConfig {
@@ -183,13 +284,13 @@ export interface TushareRequest {
   fields?: string
 }
 
-type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
-
 export interface CallOptions {
   fetchImpl?: FetchLike
   /** Skip the automatic same-origin proxy retry after a direct network/CORS failure. */
   noProxyFallback?: boolean
   signal?: AbortSignal
+  /** POST /api/tushare with an empty token so the server injects Vercel env vars. */
+  useServerEnv?: boolean
 }
 
 async function postJson(url: string, body: unknown, options: CallOptions): Promise<unknown> {
@@ -199,6 +300,7 @@ async function postJson(url: string, body: unknown, options: CallOptions): Promi
     response = await fetchImpl(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
       body: JSON.stringify(body),
       signal: options.signal,
     })
@@ -228,14 +330,19 @@ export async function callTushare(
   request: TushareRequest,
   options: CallOptions = {},
 ): Promise<Array<Record<string, unknown>>> {
-  if (!isConfigured(config)) {
+  const useServerEnv = options.useServerEnv === true
+  if (!useServerEnv && !isConfigured(config)) {
     throw new TushareError('config', '尚未配置 Tushare Token')
   }
   const payload = {
     api_name: request.api_name,
-    token: config.token.trim(),
+    token: useServerEnv ? '' : config.token.trim(),
     params: request.params ?? {},
     fields: request.fields ?? '',
+  }
+  if (useServerEnv) {
+    const json = await postJson(TUSHARE_PROXY_PATH, { ...payload, useServerEnv: true }, options)
+    return parseTushareResponse(json)
   }
   if (config.useProxy) {
     const json = await postJson(TUSHARE_PROXY_PATH, { ...payload, targetUrl: config.apiUrl }, options)
@@ -321,8 +428,9 @@ function tokenFingerprint(token: string): string {
   return hash.toString(36)
 }
 
-export function cacheKey(config: TushareConfig, apiName: string, tsCode: string, start: string, end: string): string {
-  return `${CACHE_PREFIX}${apiName}:${tsCode}:${start}-${end}:${tokenFingerprint(config.token)}`
+export function cacheKey(config: TushareConfig, apiName: string, tsCode: string, start: string, end: string, useServerEnv = false): string {
+  const fingerprint = useServerEnv ? 'server-env' : tokenFingerprint(config.token)
+  return `${CACHE_PREFIX}${apiName}:${tsCode}:${start}-${end}:${fingerprint}`
 }
 
 function session(): Storage | null {
@@ -385,7 +493,7 @@ export async function fetchDailyBars(
   endDate: string,
   options: CallOptions & { force?: boolean } = {},
 ): Promise<DailyBar[]> {
-  const key = cacheKey(config, apiName, tsCode, startDate, endDate)
+  const key = cacheKey(config, apiName, tsCode, startDate, endDate, options.useServerEnv === true)
   if (!options.force) {
     const cached = readCache(key)
     if (cached) return cached
@@ -627,7 +735,7 @@ function ymd(date: Date): string {
 
 export async function testTushareConnection(config: TushareConfig, options: CallOptions = {}): Promise<ConnectionTestResult> {
   const started = Date.now()
-  if (!isConfigured(config)) return { ok: false, message: '请先填写 Token', latencyMs: 0 }
+  if (!options.useServerEnv && !isConfigured(config)) return { ok: false, message: '请先填写 Token', latencyMs: 0 }
   const end = new Date()
   const start = new Date(end.getTime() - 15 * 86400000)
   try {
